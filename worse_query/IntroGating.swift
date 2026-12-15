@@ -124,8 +124,7 @@ struct IntroGatingView: View {
     /// iOS 17/18/26 only the TikTok tap does.
     private var allDone: Bool {
         (!requiresBackupLock || gestaltDone) &&
-        (!requiresBackupLock || thermalDone) &&
-        tiktokOpened
+        (!requiresBackupLock || thermalDone)
     }
 
     /// Steps run in order on iOS 27.x: the current step is
@@ -160,7 +159,7 @@ struct IntroGatingView: View {
             WTPageHeader(
                 kicker: "WORKTWEAKS • SETUP",
                 title: wtLang.tr("Before You Start"),
-                subtitle: wtLang.tr("Back up MobileGestalt and Thermal first, so you can always restore. Then say hi on TikTok.")
+                subtitle: wtLang.tr("Back up MobileGestalt and Thermal first, so you can always restore.")
             )
             .introLiquidDrop(isActive: appeared)
 
@@ -183,9 +182,6 @@ struct IntroGatingView: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
                     }
-                    Divider().padding(.leading, 14)
-                    tiktokRow
-                        .introLiquidDrop(isActive: appeared, delay: 0.24)
                 }
             }
 
