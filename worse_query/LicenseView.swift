@@ -45,13 +45,6 @@ struct LicenseView: View {
             WTSectionCard(header: wtLang.tr("Developer")) {
                 VStack(alignment: .leading, spacing: 0) {
                     creditRow(
-                        title: "Adnan.120hz on TikTok",
-                        detail: wtLang.tr("Follow for updates, demos and new tweaks."),
-                        url: "https://www.tiktok.com/@adnan.120hz?_r=1&_t=ZS-9BFSZLWsbbw"
-                    )
-                    Divider()
-                        .padding(.leading, 14)
-                    creditRow(
                         title: "adnan120hz on GitHub",
                         detail: wtLang.tr("The developer's GitHub profile."),
                         url: "https://github.com/adnan120hz"

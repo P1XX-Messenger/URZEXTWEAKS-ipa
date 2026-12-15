@@ -1,73 +1,13 @@
 import SwiftUI
 
-// MARK: - Intro host (v8.0 fix round 2, items 11 + 12)
-//
-// IntroView is the first-launch intro again — it hosts the
-// existing four-page WelcomeView (item 11: content and page
-// order unchanged) and then the new setup gating (item 12)
-// before the app opens:
-//
-//   phase 1 — WelcomeView's pages, walked through exactly
-//     as before. Its "Get Started" no longer opens the app:
-//     it advances to phase 2.
-//   phase 2 — IntroGatingView: back up Mobile Gestalt,
-//     back up Thermal, open the TikTok link. Only when all
-//     three are done does the final "Get Started" appear,
-//     and only that advances to phase 3 (it does NOT call
-//     onComplete yet).
-//   phase 3 — SubscriptionIntroView: the Plus / Pro offer.
-//     "Later" finishes the intro and only that (or, more
-//     precisely, the screen's onFinish) calls onComplete.
-//     Tapping a plan card only opens the Get Subscriptions
-//     sheet; closing it returns here, with "Later" still
-//     available — the screen never traps the user.
-//
-// The subscription screen shows once per install: finishing
-// it sets wt.subscriptionIntroSeen, and onComplete sets the
-// existing wt.welcomeV2Seen, so the whole sequence never
-// re-runs — unless the app is deleted and reinstalled,
-// which wipes the defaults. If the app is killed mid-phase-3
-// the intro restarts from the Welcome pages next launch,
-// the same as quitting mid-gating.
-//
-// Wiring (one line, in RootView — this file does not touch
-// RootView): replace
-//     WelcomeView { welcomeSeen = true }
-// with
-//     IntroView { welcomeSeen = true }
-// so completion still goes through the existing intro "seen"
-// mechanism (UserDefaults key wt.welcomeV2Seen). The
-// sequence then never re-runs on later launches, and a
-// reinstall (which wipes defaults) shows it once again.
-//
-// Item 11 motion: the whole intro enters from the top with
-// a smooth spring and a liquid-glass blur that clears as it
-// lands (offset + opacity + blur, below), and every gating
-// step uses IntroLiquidDrop — the same top-to-bottom drop,
-// smooth easing and blur on the animated text. The four
-// Welcome pages keep their existing per-page hero drop-in
-// (WelcomeView's private IntroDropIn, untouched here);
-// applying `.introLiquidDrop(isActive:)` to those four hero
-// blocks is a 4-line change in WelcomeView.swift if the
-// merge wants the blur treatment on them too — the modifier
-// is public in this file for exactly that.
+// MARK: - Onboarding
 
 struct IntroView: View {
-    /// Called only after the whole intro + gating +
-    /// subscription sequence is done — the parent marks the
-    /// intro seen and opens the app. Never called early.
     var onComplete: () -> Void
-
-    /// The subscription intro (phase 3) is shown once per
-    /// install. Set when the user taps "Later" there; the
-    /// gating step skips phase 3 if it is already set, so a
-    /// half-finished intro never re-shows the offer.
-    @AppStorage("wt.subscriptionIntroSeen") private var subscriptionIntroSeen = false
 
     private enum Phase {
         case pages
         case gating
-        case subscription
     }
 
     @State private var phase: Phase = .pages
@@ -83,23 +23,8 @@ struct IntroView: View {
                     insertion: .move(edge: .top).combined(with: .opacity),
                     removal: .opacity
                 ))
-            } else if phase == .gating {
-                IntroGatingView(onComplete: {
-                    // Gating done — the subscription offer is
-                    // next, unless it was already seen (then
-                    // the intro is done for real).
-                    // Fork: subscription offer removed — finish the intro.
-                    onComplete()
-                })
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .top).combined(with: .opacity),
-                        removal: .opacity
-                    ))
             } else {
-                SubscriptionIntroView {
-                    subscriptionIntroSeen = true
-                    onComplete()
-                }
+                IntroGatingView(onComplete: onComplete)
                 .transition(.asymmetric(
                     insertion: .move(edge: .top).combined(with: .opacity),
                     removal: .opacity

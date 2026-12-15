@@ -18,13 +18,6 @@
 //  - Disable OTA (fix round 3, 2026-12-10, builder D): 9 keys —
 //    added by script /tmp/add_ota_strings.py (same hand-edit
 //    situation as fix round 2).
-//  - Fix round 4, item 5 (2026-12-10, builder D): 2 keys —
-//    "Visit the WorkTweaks website first to read the
-//    tutorials." + "WorkTweaks Website" (website-first +
-//    TikTok card) — added by hand-edit, same situation as
-//    fix round 2/3. In the same 13 tables as the OTA keys;
-//    fa + ur fall back to English there, as do en-SG /
-//    en-PG / en-NG and eu (unresolved).
 //  - Fix round 4 (2026-12-10, builder E): 2 keys — manual-restart
 //    notice + photo-backup-only-on-iOS-27 note. Indonesian only;
 //    the other 17 non-English languages fall back to English

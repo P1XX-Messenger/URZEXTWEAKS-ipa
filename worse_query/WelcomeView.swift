@@ -1,48 +1,6 @@
 import SwiftUI
 
-// MARK: - Welcome (v7.0 four-page Introducing, redesigned)
-//
-// Shown exactly once per install: the first time WorkTweaks is
-// opened. Four swipeable pages with a smooth slide per page,
-// and the introducing text on each page drops in from the
-// top (a short downward slide + fade) whenever the page
-// changes — the user asked for a smooth top-to-bottom
-// transition on the intro text. 1. the developer (Adnan,
-// GitHub, TikTok), 2. Terms & Conditions (English only, with
-// the sign-in notice for the official web page), 3. every
-// feature in v7.0, 4. license & credits. "Next" advances, and
-// on the last page it becomes "Get Started" — that is the only
-// way out. There is NO Skip anywhere: the user asked for the
-// Skip menu to be gone entirely, so the welcome must be
-// walked through page by page. Either button records that the
-// welcome has been seen (UserDefaults key wt.welcomeV2Seen,
-// see RootView) and it never appears again — unless the app
-// is deleted and reinstalled. The gating is unchanged from
-// v2.0.
-//
-// DESIGN (redesigned 2026-11-24, replacing the f2395fcb
-// layout): there is NO bottom bar and NO background panel
-// behind the buttons at all — the old .ultraThinMaterial
-// bar covered the bottom of the developer card, which is
-// what the user objected to. Instead a single floating pill
-// button (Next / Get Started) plus a row of three page dots
-// hovers over the content with transparent surroundings —
-// just the pill, with a soft shadow so it reads over any
-// content scrolling underneath. Every page's ScrollView
-// carries bottom padding taller than the floating control,
-// so the last card is never hidden behind it. Pages are
-// leading-aligned and content-first: a hero block (icon +
-// title + subtitle) then glass section cards. No big emoji
-// headers, no centered avatar card.
-//
-// Every string goes through wtLang.tr, so the pages follow the
-// app language (English default). The feature rows use custom
-// blue icons (a solid blue tile + white SF Symbol, made for
-// this app) — NO stock Unicode emoji anywhere in the welcome,
-// by the user's order; the rest of the app stays emoji-free.
-// Dynamic Type: scalable TextStyle
-// fonts only, no fixed heights, rows wrap instead of
-// truncating.
+// MARK: - Welcome
 
 struct WelcomeView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -272,57 +230,12 @@ private struct DeveloperPage: View {
                 }
                 .modifier(IntroDropIn(isActive: isActive))
 
-                WTSectionCard(header: wtLang.tr("Meet the Developer")) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Adnan")
-                                .font(.title3.weight(.bold))
-                            Text(wtLang.tr("Developer"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                WTSectionCard(header: wtLang.tr("Developer")) {
+                    Text("Adnan")
+                        .font(.title3.weight(.bold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-
-                        Divider()
-                            .padding(.leading, 14)
-
-                        Text(wtLang.tr("WorkTweaks is built by Adnan — find him on GitHub and TikTok."))
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-
-                        Divider()
-                            .padding(.leading, 14)
-
-                        Link(destination: URL(string: "https://www.tiktok.com/@adnan.120hz")!) {
-                            linkRow(
-                                systemImage: "music.note",
-                                title: "TikTok",
-                                handle: "@adnan.120hz"
-                            )
-                        }
-                        .buttonStyle(.plain)
-
-                        Divider()
-                            .padding(.leading, 14)
-
-                        Link(destination: URL(string: "https://github.com/adnan120hz")!) {
-                            linkRow(
-                                systemImage: "chevron.left.forwardslash.chevron.right",
-                                title: "GitHub",
-                                handle: "adnan120hz"
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
-
-                Text(wtLang.tr("Follow for updates, demos and new tweaks."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(versionText)
                     .font(.caption)
@@ -335,29 +248,6 @@ private struct DeveloperPage: View {
             // them — the old bar covered the card's bottom.
             .padding(.bottom, 120)
         }
-    }
-
-    private func linkRow(systemImage: String, title: String, handle: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.body)
-                .foregroundStyle(Color.accentColor)
-                .frame(minWidth: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(handle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "arrow.up.forward.app")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .contentShape(Rectangle())
     }
 }
 
