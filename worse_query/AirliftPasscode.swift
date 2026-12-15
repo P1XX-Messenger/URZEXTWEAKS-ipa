@@ -1,23 +1,5 @@
 // MARK: - Airlift Passcode Themes (.passthm)
-//
 // Ported from adnan120hz/aircard-ios (Models.swift + AppViewModel.swift):
-// PasscodeThemeReader, PasscodeThemeInfo, CreatorMode, PasscodeLanguageTarget,
-// PasscodeBoldTarget, KeypadLocales, KeypadLayout, ImageEngine, the
-// PhotosPickerItem loader, PasscodeThemePackager, and the flashPassthm()
-// staging + exploit flow. Filename rules, language list, TelephonyUI
-// target dirs and the `_big` marker are copied exactly from aircard.
-//
-// WorkTweaks adaptations (nothing else changed):
-// - No `syncTargetHostsToRust()` — aircard-only tunnel-host sync; the
-//   exploit call takes the pairing path directly.
-// - VPN warning uses WorkTweaks' own VPNTunnelStatus detector.
-// - Pairing file comes from PairingController.pairingFilePath() and
-//   PairingStore.hasPairingFile (Sandbox -> Utilities -> Get Pairing File).
-// - No respring/restart anywhere: restart is manual-guide only in WorkTweaks.
-// - NOT ported: poster slicing (SliceMode, slicePoster, cropToCircle,
-//   zoom/offset/drag, maskToCircles) — creator mode here is per-digit
-//   photo picker only. Documents-folder theme listing is also not ported;
-//   import is via the file importer only.
 
 import Foundation
 import UIKit
@@ -479,10 +461,6 @@ enum PasscodeFlashPhase: Equatable {
 
 // MARK: - Airlift Passcode Engine
 
-/// Holds the loaded .passthm theme / creator keys and runs the flash.
-/// Mirrors aircard's AppViewModel passthm flow; the shared instance is used
-/// by the view so the Rust log callback (a C function pointer, which cannot
-/// capture locals) can reach the log through the static shared reference.
 @MainActor
 final class AirliftPasscodeEngine: ObservableObject {
     static let shared = AirliftPasscodeEngine()

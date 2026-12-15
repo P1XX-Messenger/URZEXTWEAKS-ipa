@@ -4,21 +4,14 @@ import UIKit
 struct LogView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @ObservedObject var console: Console
-    /// Landscape detection (v8.0 fix round 4, item 18): the
-    /// tab-bar clearance below is taller in landscape
-    /// (compact vertical size class); portrait never reads it.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // Header block (v8.0 fix): kicker + big
-                        // title + subtitle, replacing the hero
-                        // card. The console itself stays plain.
                         WTPageHeader(
                             kicker: "WORKTWEAKS • LOG",
                             title: wtLang.tr("Log"),
@@ -34,19 +27,8 @@ struct LogView: View {
                             .padding(14)
                             .wtGlassCard(cornerRadius: 16)
                             .id("log-bottom")
-                            // Item 19: the log card reveals with
-                            // the intro spring like every section
-                            // card (LogView builds its own ScrollView,
-                            // not WTGlassPage, so no WTSectionCard
-                            // covers it here).
                             .wtScrollReveal()
 
-                        // Clearance so the last log lines are never
-                        // hidden behind the floating tab bar — taller
-                        // in landscape, where the short viewport
-                        // leaves the pill covering more of the page
-                        // (see WTTabBarClearance); portrait keeps
-                        // its 32pt.
                         Color.clear.frame(height: WTTabBarClearance.height(verticalSizeClass: verticalSizeClass, dynamicTypeSize: dynamicTypeSize, portrait: 32))
                     }
                     .padding(16)
@@ -73,11 +55,6 @@ struct LogView: View {
                     }
                 }
                 .onChange(of: console.output) { _, _ in
-                    // Item 19: the follow-scroll uses the short
-                    // menu ease, not the 0.65s intro spring — a
-                    // new log line arrives often, and stacking a
-                    // long spring per line would lag behind the
-                    // output.
                     withAnimation(.wtMenu) {
                         proxy.scrollTo("log-bottom", anchor: .bottom)
                     }
@@ -131,9 +108,6 @@ struct LogView: View {
         }
     }
 
-    /// The topmost presented view controller starting from
-    /// `root`, so the share sheet presents above whatever is
-    /// currently on screen.
     private func topmostViewController(of root: UIViewController?) -> UIViewController? {
         var top = root
         while let presented = top?.presentedViewController {

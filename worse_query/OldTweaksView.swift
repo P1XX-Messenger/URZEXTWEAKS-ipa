@@ -25,12 +25,6 @@ struct OldTweaksView: View {
         SiriPatchState.current(cacheData: manager.dictNow["CacheData"] as? Data)
     }
 
-    /// The manual Siri guide as one alert string — the
-    /// numbered steps, then the then-line, then the stuck
-    /// disclaimer (the current SiriManualGuide API, which
-    /// has no single fullText; the v1 file's original call
-    /// predates the split). Same content the Siri guide
-    /// card renders, translated the same way.
     private var siriManualGuideText: String {
         let steps = SiriManualGuide.plistSteps.enumerated()
             .map { "\($0.offset + 1). \(wtLang.tr($0.element))" }
@@ -238,9 +232,6 @@ struct OldTweaksView: View {
     private var softwareSection: some View {
         Section {
             OldTweakToggle(manager: manager, title: "Enable Dynamic Island Capability", onInfo: onInfo)
-            // The status-bar fix guide, next to the Dynamic
-            // Island toggle while it is on (same guide as the
-            // New UI card's "Fix Status Bar!" button).
             if isDynamicIslandOn {
                 Button(wtLang.tr("Fix Status Bar!")) {
                     SoundEffects.playTap()
@@ -292,10 +283,6 @@ struct OldTweaksView: View {
             OldTweakToggle(manager: manager, title: "Security Research Device Mode", onInfo: onInfo)
             OldTweakToggle(manager: manager, title: "Disable Region Restrictions", onInfo: onInfo)
             OldTweakToggle(manager: manager, title: "Apple Intelligence", onInfo: onInfo)
-            // The Apple Intelligence fix guide, next to the
-            // Apple Intelligence toggle while it is on (same
-            // guide as the New UI card's
-            // "Fix Apple Intelligence Here!" button).
             if isAppleIntelligenceOn {
                 Button(wtLang.tr("Fix Apple Intelligence Here!")) {
                     SoundEffects.playTap()
@@ -304,10 +291,6 @@ struct OldTweaksView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.accentColor)
             }
-            // Siri AI Cache Patch is manual now (the automatic
-            // pattern is ambiguous on some devices): a Read
-            // Tutorial row, and the Mobile Gestalt.plist menu
-            // row directly below it.
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Siri AI Cache Patch")

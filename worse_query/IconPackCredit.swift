@@ -1,21 +1,4 @@
-// IconPackCredit.swift
-//
 // Credit, description and license notice for the iOS 18 icon pack feature.
-// Text only — no UI. The strings here are the English source strings; the
-// translation agent renders them into the 20 language tables via the
-// `wtLang.tr(...)` keys listed in BUILD-NOTES-ICONPACK.md §6.
-//
-// Source: catwithabaloon/iOS-18-icon-pack
-// https://github.com/catwithabaloon/iOS-18-icon-pack
-//
-// The icons are bundled from the pack's Beta release
-// (IOS.18.Icons.Light.zip): 35 PNGs named by bundle ID at 1024x1024
-// (com.apple.camera.png was 1024x1021 and was padded to square — see
-// BUILD-NOTES-ICONPACK.md §2). The pack's 2.0 release (60x60 numbered
-// PNGs, no app mapping) is NOT bundled.
-//
-// Honest provenance note: the artwork itself is Apple's. The author
-// extracted the icons from a jailbroken iPhone 13 with Filza and
 // redistributes them under GPL-3.0. WorkTweaks is AGPL-3.0; GPLv3 §13
 // permits combining GPL-3.0 code/material into an AGPL-3.0 work, which
 // is the same combination already used for the other GPL components
@@ -24,9 +7,6 @@
 import Foundation
 
 /// Credit + description + license text for the iOS 18 icon pack.
-/// All strings are plain English source strings. UI code must pass them
-/// through `wtLang.tr(...)` (see BUILD-NOTES-ICONPACK.md §6 for the exact
-/// keys) — do NOT display these raw strings in the UI.
 enum IconPackCredit {
 
     /// Short credit line, shown in the icon-pack menu and in License & Credits.

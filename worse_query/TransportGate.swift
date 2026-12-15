@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// The pairing + VPN transport the Airlift features need. Both
-/// must be ready or the menu is blocked: a pairing file
-/// (Sandbox → Utilities → Get Pairing File) AND the VPN tunnel
-/// up (utun 10.7.x.x) — from your VPN app (e.g. Local Dev VPN).
 enum TransportGate {
     struct Status {
         let hasPairing: Bool
@@ -16,10 +12,6 @@ enum TransportGate {
     }
 }
 
-/// A blocking card shown at the top of a gated menu while the
-/// transport is not ready. Lists exactly what is missing and where
-/// to fix it. The menu's Apply / flash actions stay disabled until
-/// `status.isReady` is true.
 struct TransportGateCard: View {
     let status: TransportGate.Status
     let onRefresh: () -> Void

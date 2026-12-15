@@ -1,17 +1,6 @@
 import SwiftUI
 
 // MARK: - Cache Data Cleaner pages
-//
-// Pick an app from the shared App Data container scan, see
-// how much cache it keeps in Library/Caches and tmp, and
-// empty those two folders — with a confirmation first.
-// Documents and the rest of Library are never touched.
-// All measuring and cleaning goes through
-// CacheCleanerManager (one short grant per operation, sizes
-// measured before and after, failures counted honestly).
-//
-// The pages render as Liquid Glass cards (WTGlassPage /
-// WTSectionCard), like every other page since v3.8.
 
 struct CacheCleanerView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -268,11 +257,6 @@ struct CacheCleanerDetailView: View {
         return wtLang.tr("%@ — %d file(s)", wtFormatSize(stat.size), stat.fileCount)
     }
 
-    /// "Removed" = gone; "emptied" = bytes freed but a 0-byte
-    /// husk or an empty folder remains because unlink was
-    /// refused. The old single-count text is kept for the
-    /// plain all-removed case, so its existing translations
-    /// still apply.
     private func lastCleanText(_ result: CacheCleanResult) -> String {
         if result.failedCount > 0 {
             return wtLang.tr("%d item(s) removed, %d emptied, %d could not be cleared (in use or protected).", result.removedCount, result.emptiedCount, result.failedCount)

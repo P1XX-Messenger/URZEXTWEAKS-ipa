@@ -2,15 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - Save Vault page
-//
-// Stage an app's user data before its sideload certificate
-// expires, then restore it after reinstall — matched by
-// bundle id, never the old container UUID. Two mechanisms:
-// the APFS staging vault (clonefile, zero extra space, atomic
-// restore with rollback) and a ZIP backup (Documents +
-// Preferences + Application Support). The staging vault lives
-// in this app's Documents and does NOT survive uninstalling
-// WorkTweaks.
 
 struct SaveVaultView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -273,9 +264,6 @@ struct SaveVaultView: View {
         .fileImporter(isPresented: $showZipImporter, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url):
-                // Copy into our temp dir while the security
-                // scope is held — the restore reads it later,
-                // on a background queue, after access ends.
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let tempURL = FileManager.default.temporaryDirectory

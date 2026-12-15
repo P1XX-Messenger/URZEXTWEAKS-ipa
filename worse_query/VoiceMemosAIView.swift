@@ -1,18 +1,6 @@
 import SwiftUI
 
 // MARK: - Voice Memos & AI Cache page
-//
-// Two sections on one page: Voice Memos export (recordings
-// from CloudRecordings.db, with their original titles, as a
-// batch ZIP) and AI cache sizes (translationd /
-// mediaanalysisd system groups + Translate / VoiceMemos /
-// Shortcuts containers) with a Delete-cache action that only
-// ever removes files under Library/Caches.
-//
-// The recordings load waits for the App Data scan — the
-// Voice Memos container is found through it — so opening
-// this page before the scan finishes shows a waiting state
-// and loads automatically once the scan completes.
 
 struct VoiceMemosAIView: View {
     @EnvironmentObject private var wtLang: WTLangStore

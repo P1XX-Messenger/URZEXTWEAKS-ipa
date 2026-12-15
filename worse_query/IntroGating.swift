@@ -21,10 +21,6 @@ struct IntroGatingView: View {
         case done, current, locked
     }
 
-    /// Done when ANY MobileGestalt snapshot exists — the
-    /// Original (seeded by the first successful load) or a
-    /// manual / after-Apply one. Same data the Backup tab
-    /// lists.
     private var gestaltDone: Bool {
         manager.originalSnapshot != nil || !manager.otherSnapshots.isEmpty
     }
@@ -114,31 +110,12 @@ struct IntroGatingView: View {
         .animation(.introLiquid, value: thermalMessage != nil)
         .onAppear {
             withAnimation(.introLiquid) { appeared = true }
-            // The intro is the first thing that needs the
-            // Gestalt state, so load it now — but WITHOUT
-            // seeding the Original snapshot (item 20): load()
-            // here only CHECKS whether a backup already exists
-            // (refreshSnapshots reads the snapshots on disk).
-            // The backup itself is created only when the user
-            // taps the "+" button in step 1. RootView calls
-            // load() again with the default once the intro
-            // completes, and that call seeds the Original if
-            // it is still missing.
             manager.load(seedOriginalSnapshot: false)
             manager.refreshSnapshots()
         }
     }
 
     // MARK: - Step 1: back up Mobile Gestalt
-    //
-    // The Backup tab's "Back Up Now", inlined as a row: the
-    // same manager.createManualSnapshot() call. The row
-    // itself is NOT a button — the big circular "+" button
-    // on the right is the ONLY thing that creates the backup
-    // (item 20: no auto-creation on entering the step, no
-    // auto-complete from load()). Once a snapshot exists the
-    // "+" is replaced by the done check with the backup date,
-    // and no duplicate backup is forced.
 
     private var gestaltRow: some View {
         HStack(spacing: 10) {
@@ -177,9 +154,6 @@ struct IntroGatingView: View {
         .accessibilityLabel(wtLang.tr("Backup Mobile Gestalt"))
     }
 
-    /// The step-1 trailing: a big circular "+" while the step
-    /// is current (the only backup trigger), a spinner while
-    /// loading, the green done check once a snapshot exists.
     private var gestaltTrailing: some View {
         Group {
             if gestaltDone {
@@ -206,12 +180,6 @@ struct IntroGatingView: View {
     }
 
     // MARK: - Step 2: back up Thermal
-    //
-    // The Disable Thermal lock flow's thermal box, inlined
-    // as a row: the same ThermalBackupStore.capture call
-    // ThermalDILockBoxesView makes, with the same strings.
-    // The lock's own "done" is the metadata file existing,
-    // so a backup from an earlier session counts here too.
 
     private var thermalRow: some View {
         Button {

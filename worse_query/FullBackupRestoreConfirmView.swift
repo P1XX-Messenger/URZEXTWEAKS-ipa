@@ -1,30 +1,6 @@
 import SwiftUI
 
 // MARK: - Restore confirmation (Phase 3)
-//
-// Confirms a FULL restore of the MODIFIED backup only —
-// the backup with the user's saved edits. A raw/unmodified
-// backup can never reach this view: the Restore section in
-// FullBackupView lists only backups with saved modifications
-// (manager.hasSavedModifications), and the pre-restore checks
-// below refuse a backup that was not modified.
-//
-// On appear the view runs FullBackupRestore.preRestoreChecks
-// on a background queue against the EDITED duplicate
-// (manager.editedDir) and shows any failure honestly, with
-// the Confirm button disabled. Confirm calls
-// manager.startRestore(backup:) and observes the manager's
-// restore state: progress (bytes/files/stage) while
-// isRestoring, the success message when restoreStatusMessage
-// is set, the error when restoreError is set.
-//
-// Restore is whole-backup-or-nothing and does NOT reboot the
-// device — the user restarts it manually after the restore
-// finishes; the High Risk warning on this screen states the
-// worst case in plain language. Restore has never run on any
-// device — the first restore on the test phone is the real
-// test, and whether the device accepts the updated Size is
-// answered only by that test.
 
 struct FullBackupRestoreConfirmView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -231,10 +207,6 @@ struct FullBackupRestoreConfirmView: View {
         }
     }
 
-    /// Run the pre-restore checks once, off the main thread,
-    /// against the EDITED duplicate — never the pristine
-    /// backup. Any failure is shown honestly and leaves
-    /// Confirm disabled.
     private func runPreChecks() {
         guard !checksRun else { return }
         checksRun = true
@@ -259,10 +231,6 @@ struct FullBackupRestoreConfirmView: View {
         }
     }
 
-    /// FullBackupRestore.RestoreError carries its message as
-    /// an associated String on every case and has no message
-    /// accessor — this local mapping extracts it without
-    /// touching that file.
     private func restoreErrorMessage(_ error: FullBackupRestore.RestoreError) -> String {
         switch error {
         case .preCheckFailed(let message), .restoreFailed(let message):

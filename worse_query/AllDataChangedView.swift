@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// "All data changed" — the history of every menu that was applied.
-/// Every successful apply / flash records one entry (when + which
-/// menu + what it did). Nothing is written here; it is a log only.
 struct AllDataChangedView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @State private var entries: [ApplyHistoryEntry] = ApplyHistory.entries()

@@ -1,11 +1,6 @@
 import SwiftUI
 
 // MARK: - Jetsam & crash page
-//
-// Lists the diagnostic reports iOS writes when it kills or
-// crashes an app, with a detail preview, share/export, and a
-// Clean All that deletes only the listed report files. All
-// strings are English, like the rest of the app.
 
 struct CrashDiagnosticsView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -23,7 +18,6 @@ struct CrashDiagnosticsView: View {
                     .padding(.vertical, 10)
             }
             .wtMenuTopDropIn()
-
 
             WTSectionCard(header: wtLang.tr("Reports (%d)", manager.reports.count)) {
                 VStack(alignment: .leading, spacing: 8) {

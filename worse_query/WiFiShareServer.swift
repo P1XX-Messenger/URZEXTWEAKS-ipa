@@ -4,30 +4,7 @@ import Network
 import Darwin
 
 // MARK: - Wi-Fi file sharing
-//
-// A small HTTP file server on the local network, following
 // the shape Erosion-CN's WiFiShareServer uses (see License &
-// Credits): NWListener, preferred port 8080 with an ephemeral
-// fallback, en0 IPv4 auto-detect, HTTP Basic Auth with
-// username "worktweaks" and a per-session random 6-digit PIN
-// (constant-time check), 64 KB chunked downloads, folder
-// .zip download capped at 2 GB, PUT upload streamed to a
-// .part file then renamed, never overwrites (collisions
-// auto-rename "name 2.ext"), and auto-stop on dismiss or
-// background (the view owns the lifecycle).
-//
-// The served root is this app's own Documents folder —
-// SaveVaultBackups, staged vaults and uploads live there —
-// so no sandbox extension is needed at all. Nothing outside
-// that root is ever served: every requested path is resolved
-// under the root and rejected when it escapes it.
-//
-// Endpoints: GET / (web UI), GET /api/files?path= (list),
-// GET /api/download?path= (streaming), GET /api/zip?path=
-// (folder as .zip), POST /api/delete?path=, PUT
-// /api/upload?path=&name= (streaming PUT). The web UI is a
-// small dark page served from a string (well under 1 MB).
-// Original Swift code written for WorkTweaks.
 
 final class WiFiShareServer: ObservableObject {
     static let username = "worktweaks"

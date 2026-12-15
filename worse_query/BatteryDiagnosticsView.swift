@@ -1,10 +1,6 @@
 import SwiftUI
 
 // MARK: - Battery & thermal page (read-only)
-//
-// Shows battery health, cycle count, temperature and thermal
-// history from the system powerlog. All strings are English,
-// like the rest of the app.
 
 struct BatteryDiagnosticsView: View {
     @EnvironmentObject private var wtLang: WTLangStore

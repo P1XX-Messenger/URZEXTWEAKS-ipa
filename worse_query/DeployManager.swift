@@ -4,34 +4,6 @@ import Compression
 import AirliftFFI
 
 // MARK: - Deploy (targeted file replacement packages)
-//
-// A Deploy package replaces files inside exactly ONE app,
-// addressed the way the user's spec defines it:
-//
-//   - Bundle ID — which app may be touched (for AppGroup
-//     scope, the App Group identifier instead).
-//   - Scope — "Application", "AppGroup" or "InternalDaemon":
-//     which container family the identifier is resolved in.
-//   - Relative paths — where each payload file goes inside
-//     the resolved container. Never absolute, never with a
-//     ".." component, so a package cannot escape its target
-//     container or touch another app.
-//
-// Resolution reuses the App Data machinery: the Application
-// scope matches the pathleak scan's containers by their xattr
-// bundle id; the AppGroup and InternalDaemon scopes enumerate
-// their container roots with the fork's pathleak helper
-// (wtPathleakChildren) and match by xattr identifier or
-// directory name.
-//
-// Execution holds ONE grant on the resolved container. Every
-// replaced file is first copied into the app's backup store
-// (DeployBackups/<timestamp>-<bundleID>/ in our App Group
-// container, mirroring relative paths) together with a
-// receipt.json, so Deploy History can restore it. Existing
-// files are written in place (truncate + write, the same
-// lesson as every other writer in this app); new files are
-// created directly. Every step logs with a [Deploy] prefix.
 
 // MARK: Package model
 
@@ -71,12 +43,6 @@ struct DeployReceipt: Codable {
     var containerPath: String
     var timestamp: String
     var files: [DeployReceiptFile]
-    /// True when the deploy ran via Airlift on a device where
-    /// the target container could not be read first (iOS 17/18:
-    /// no sandbox-extension grant and no FFI read primitive),
-    /// so files it replaced were NOT backed up. Restore refuses
-    /// such a receipt — it cannot know what the originals were.
-    /// Defaults to false so receipts written before v8.0 decode.
     var backupUnavailable: Bool = false
 }
 
@@ -99,25 +65,12 @@ struct DeployRunLine: Identifiable {
 struct DeployRunResult {
     let lines: [DeployRunLine]
     let receiptFolderName: String?
-    /// WTLang keys for honest caveats the result card renders
-    /// translated (e.g. Airlift writes that could not be
-    /// verified on-device, or a missing backup). Empty for a
-    /// plain Normal deploy.
     var noteKeys: [String] = []
     var succeeded: Int { lines.filter(\.ok).count }
     var failed: Int { lines.count - succeeded }
 }
 
 // MARK: - Deploy method (v8.0)
-//
-// Deploy package has exactly two methods. Normal is the
-// existing flow (manifest → resolve → backup → write files →
-// receipt). Airlift runs the same flow but the file writes go
-// through the Airlift exploit (al_exploit_write_dir, the proven
-// FFI call behind the passcode and wallet flashes) over the
-// pairing + VPN tunnel, so it works on iOS 17/18/26/27 (iOS 27
-// capped at 27.2 beta 2) where worse_query does not. Which
-// method is offered is SupportInfo's gate, not this enum.
 
 enum DeployMethod: String, CaseIterable, Identifiable {
     case normal
@@ -149,10 +102,6 @@ final class DeployManager: ObservableObject {
 
     // MARK: Package loading
 
-    /// Load and fully validate a package picked by the user:
-    /// a folder, or a `.zip` / `.deploy` archive. On any
-    /// validation failure the whole package is rejected and
-    /// nothing is ever written.
     static func loadPackage(from url: URL) -> Result<LoadedDeployPackage, DeployError> {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -269,9 +218,6 @@ final class DeployManager: ObservableObject {
         return .success(LoadedDeployPackage(bundleID: bundleID, scope: scope, name: name, files: files))
     }
 
-    /// Package-side path normalization: forward slashes, no
-    /// leading "./" or "/", so manifest sources match the
-    /// entry keys from both zip archives and folders.
     private static func normalizePackagePath(_ path: String) -> String {
         var result = path.replacingOccurrences(of: "\\", with: "/")
         while result.hasPrefix("./") { result = String(result.dropFirst(2)) }
@@ -279,12 +225,6 @@ final class DeployManager: ObservableObject {
         return result
     }
 
-    /// Validate + canonicalize a manifest target path. Nil
-    /// when the path is absolute, empty, or contains a ".."
-    /// component — such a package is rejected as a whole.
-    /// Internal (not private) so the package builder can
-    /// validate destination paths with these exact rules
-    /// while the user types.
     static func cleanRelativePath(_ path: String) -> String? {
         let normalized = path.replacingOccurrences(of: "\\", with: "/")
         guard !normalized.hasPrefix("/") else { return nil }
@@ -300,9 +240,6 @@ final class DeployManager: ObservableObject {
 
     // MARK: Minimal ZIP reader (read-only)
 
-    /// Stored + deflate entries only. Encryption, ZIP64 and
-    /// other compression methods are honest errors naming the
-    /// limitation — they are never silently mishandled.
     static func zipEntries(from data: Data) -> Result<[String: Data], DeployError> {
         let bytes = [UInt8](data)
         func u16(_ offset: Int) -> Int {
@@ -416,10 +353,6 @@ final class DeployManager: ObservableObject {
 
     // MARK: Backup store
 
-    /// The Deploy backup store: DeployBackups/ inside our own
-    /// App Group container. Nil when the group container does
-    /// not resolve — deploys then honestly refuse to run,
-    /// because replacing files without a backup is not offered.
     static func storeRootURL() -> URL? {
         guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroupResolver.resolvedGroup) else {
             print("[Deploy] App Group container unavailable — no backup store.")
@@ -437,17 +370,6 @@ final class DeployManager: ObservableObject {
 
     // MARK: Resolution
 
-    /// Resolve the manifest's identifier to a live container.
-    /// Application scope matches the App Data scan results;
-    /// AppGroup / InternalDaemon enumerate their roots with
-    /// the fork's pathleak helper and match by identifier.
-    /// With viaAirlift, an Application target the local scan
-    /// cannot find is looked up over the Airlift tunnel instead
-    /// (al_find_app_container — unproven in-app, same FFI
-    /// family as the proven write call; a failed lookup is an
-    /// honest error, never a guessed path). AppGroup and
-    /// InternalDaemon have no FFI resolver, so they stay
-    /// local-scan only even via Airlift.
     func resolveTarget(package: LoadedDeployPackage, containers: [AppContainer], viaAirlift: Bool = false) {
         resolvedContainerPath = nil
         resolveError = nil
@@ -459,31 +381,18 @@ final class DeployManager: ObservableObject {
                 print("[Deploy] resolved \(package.bundleID) -> \(match.path)")
                 return
             }
-            // A typed plain bundle ID also matches the one
-            // container whose scanned identifier is that ID
-            // plus a team suffix (the WorkTweaks container
-            // itself: cc.forcequit.worse-query.<TEAMID>).
-            // Only when exactly one container matches.
             let prefixed = containers.filter { $0.bundleID.hasPrefix(package.bundleID + ".") }
             if prefixed.count == 1, let match = prefixed.first {
                 resolvedContainerPath = match.path
                 print("[Deploy] resolved \(package.bundleID) -> \(match.path) (team-suffixed identifier)")
                 return
             }
-            // No scan match — enumerate the Application root
-            // directly. The scan can be empty or stale (the
-            // same gap PosterBoard's searchRoot closed in
-            // v4.3.1), and without this fallback Deploy can
-            // never resolve. Slow, on a background queue.
             let target = package.bundleID
             isResolving = true
             print("[Deploy] no scan match for \(target) — enumerating the Application containers root directly…")
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 var found = Self.findContainer(root: AppDataManager.rootPath, identifier: target)
                 if found == nil, viaAirlift {
-                    // Local enumeration failed (expected on
-                    // iOS 17/18, where there is no escape to
-                    // enumerate with): ask the tunnel.
                     print("[Deploy] direct enumeration found nothing for \(target) — trying the Airlift tunnel lookup…")
                     found = Self.findContainerViaAirlift(bundleID: target)
                 }
@@ -529,12 +438,6 @@ final class DeployManager: ObservableObject {
         }
     }
 
-    /// Application-scope container lookup over the Airlift
-    /// tunnel (al_find_app_container). Also used by
-    /// PosterBoardManager's no-scan Airlift resolution (fix
-    /// round 8). A failure here is an honest nil, never a
-    /// guessed path. Blocks; call only off the main thread.
-    /// Nil without a pairing file.
     static func findContainerViaAirlift(bundleID: String) -> String? {
         guard PairingStore.hasPairingFile else { return nil }
         "10.7.0.1".withCString { _ = al_set_target_host($0) }
@@ -560,10 +463,6 @@ final class DeployManager: ObservableObject {
         return path.isEmpty ? nil : path
     }
 
-    /// Match a container under `root` by directory name or by
-    /// the fork's xattr identifier read. Shared by resolution
-    /// and by restore re-resolution. Off-main-thread only —
-    /// the pathleak scan reads inodes one by one.
     static func findContainer(root: String, identifier: String) -> String? {
         let children = wtPathleakChildren(root) ?? []
         for child in children {
@@ -588,9 +487,6 @@ final class DeployManager: ObservableObject {
             DispatchQueue.main.async {
                 self?.isDeploying = false
                 self?.lastResult = result
-                // Container contents changed: the cached App
-                // Data scan is stale, so the next App Data
-                // visit rescans.
                 if result.succeeded > 0 {
                     AppDataManager.shared.invalidateScanCache()
                 }
@@ -599,144 +495,6 @@ final class DeployManager: ObservableObject {
     }
 
     // MARK: Deploy via Airlift
-    //
-    // Same package flow as Normal (manifest → resolve → backup
-    // → write → receipt), but the writes go through the Airlift
-    // exploit instead of the local sandbox-extension grant.
-    // Files are written one parent folder at a time: each
-    // group stages its files FLAT (leaf names only) and goes
-    // through al_exploit_write_dir — the file-level call
-    // behind the passcode flash (TelephonyUI caches) and the
-    // wallet flash (.pkpass folders) — with the target set to
-    // that group's parent directory inside the container. The
-    // target host is pointed at the VPN gateway (10.7.0.1)
-    // (10.7.0.1) first, like the wallet flash does.
-    //
-    // Why not one write_dir call for the whole stage dir:
-    // write_dir only collects files sitting directly at the
-    // top level of its source dir — it never descends into
-    // subfolders — so a nested payload (every repo package)
-    // staged as Library/... found zero files and failed with
-    // "no valid files found in source_dir" (device-proven
-    // 2026-11-28, Capcut Pro).
-    //
-    // Why not al_exploit_inject_folder for the whole tree:
-    // inject_folder moves a whole DIRECTORY asset through
-    // AirTraffic, and its FFI call returns rc=0 without ever
-    // reading atc's post-FileComplete responses — a failed
-    // move is invisible to the caller. On device (2026-11-28,
-    // Capcut Pro, twice + retry) the move reported rc=0 yet
-    // the file never landed: the destination folder (Library)
-    // already exists in the target container, and a directory
-    // move onto an existing non-empty directory does not
-    // replace it. Only the post-write size check caught it.
-    // A FILE asset move does not replace an existing file
-    // either — device-proven 2026-11-29 (Capcut Pro):
-    // write_dir rc=0, write rc=0, yet the size check read
-    // expected 33,413 bytes, found 22,656 — the old file
-    // still in place. The passcode/wallet flashes work
-    // because their destinations do not exist yet. So nested
-    // payloads are written file by file, grouped by parent
-    // folder, and — the lesson taken from 3105 (YangJiii) —
-    // an existing destination is cleared FIRST. 3105 patches
-    // locally through the sandbox escape and replaces the
-    // file in place with rename(2), which always overwrites
-    // (YangJiiii/3105, PatchTransaction.atomicWrite: stage a
-    // temp file in the same directory, then rename it over
-    // the target). AirTraffic has no rename or delete
-    // primitive and AFC cannot reach the target container,
-    // so when the local grant exists (iOS 26/27) the
-    // destination is removed locally first, after its backup
-    // is safely made — then the AirTraffic move lands on a
-    // path that does not exist yet, the case the exploit
-    // handles. A file whose destination cannot be cleared is
-    // NOT written: the original stays untouched and the
-    // failure is reported honestly. No Swift caller in this
-    // app uses inject_folder anymore.
-    //
-    // Fix 7 (2026-11-29, Capcut Pro): the fix-6 clear RAN
-    // ("Airlift cleared existing file ... before writing"),
-    // write_dir rc=0, write rc=0, yet the size check read
-    // "expected 33,413 bytes, found no file" — the file was
-    // GONE, deleted by the clear and never replaced. Root
-    // cause, read from the Rust source (adnan120hz/
-    // aircard-ios @ 40640c4d, rust-core/src/exploit.rs):
-    // the zip, the symlink, the staging and the atc
-    // handshake are all correct — the symlink
-    // p0/p1/p2/link -> ../../../{target} resolves from the
-    // Media root to the container dir, and stage
-    // verification + AssetManifest must have passed or rc
-    // would be 1 — so the failure is inside atc's move of
-    // the payload asset, which fails silently: neither
-    // exploit_write_batch (exploit.rs:2139) nor
-    // exploit_write_single_file (exploit.rs:1867) ever reads
-    // atc's post-FileComplete responses (both send
-    // FileComplete, sleep 2s, drop the stream and return
-    // Ok), so rc=0 proves only that messages were sent.
-    // The one code-level difference from every working
-    // write (passcode/wallet flashes, upstream PosterBoard)
-    // is the target string itself: Deploy passed the raw
-    // canonical path /private/var/mobile/Containers/...,
-    // while aircard's own container lookup
-    // (exploit_find_container, exploit.rs:1809-1813)
-    // normalizes /private/var/ to /var/ and every working
-    // container write uses that form. So the FFI now gets
-    // the normalized /var/... path (local grant, backup and
-    // size checks keep the canonical path), and — the real
-    // proof — each target folder is gated on the FFI's own
-    // canary (al_exploit_run) BEFORE anything is cleared:
-    // the canary writes a file into the folder through the
-    // same symlink and reads it back through the reverse
-    // symlink, returning JSON with ok /
-    // exactBytesRecovered. A folder the canary does not
-    // confirm is never cleared and never written. And if a
-    // size check still fails after a clear, the original is
-    // copied back from the backup at once instead of
-    // leaving the file missing (fix 6 left Capcut's cookies
-    // file absent with only the receipt backup).
-    //
-    // HONEST LIMITS (read airlift.h — there is no read or
-    // download primitive in the FFI at all):
-    //   1. Backup: when the container can still be read locally
-    //      (iOS 26/27 — the sandbox-extension grant works), the
-    //      existing files are backed up exactly like Normal and
-    //      the receipt is a normal one. When it cannot (iOS
-    //      17/18 — no grant, no FFI read), the files the deploy
-    //      replaces are NOT backed up: backupUnavailable is set
-    //      on the receipt, the result says so, and Restore
-    //      refuses that receipt rather than guessing.
-    //   2. Verification: without a local grant the written files
-    //      cannot be read back, so a successful exploit return
-    //      (rc == 0) is reported as "Sent via Airlift", NOT as
-    //      "Replaced (size)". With a grant, sizes are verified
-    //      after the write and reported honestly. Before any
-    //      file is cleared, each target folder is gated on the
-    //      canary (al_exploit_run) — the FFI's only true
-    //      verification, since write_dir's rc=0 proves only
-    //      that FileComplete messages were sent.
-    //   3. Hidden files (leaf starts with '.'): write_dir
-    //      skips them in Rust, and inject_folder's archive
-    //      walk skips them too — neither FFI path can carry
-    //      them. They are reported as unsupported instead of
-    //      failing with a confusing size-check error.
-    //   4. al_find_app_container (used by resolution) is
-    //      unproven in-app; a failed lookup is an honest error.
-    //   5. A parent folder that does not exist yet in the
-    //      target container cannot be created over Airlift
-    //      (no mkdir primitive in the FFI) — files into a
-    //      missing folder fail their size check honestly.
-    //   6. Without a local grant (iOS 17/18) an existing
-    //      destination file cannot be cleared first, so an
-    //      Airlift overwrite may silently not land there —
-    //      the canary gate still runs on those versions (it
-    //      needs no grant), but per-file sizes cannot be
-    //      verified without one (limit 2).
-    //   7. If the canary does not confirm a folder, the exact
-    //      atc-side reason is not observable from the app:
-    //      the FFI never reads atc's post-FileComplete
-    //      responses, and there is no read primitive to ask
-    //      the device what happened. The deploy fails
-    //      honestly instead of guessing.
 
     func deployViaAirlift(package: LoadedDeployPackage) {
         guard let containerPath = resolvedContainerPath, !isDeploying else { return }
@@ -756,11 +514,6 @@ final class DeployManager: ObservableObject {
                 self?.lastResult = result
                 if result.succeeded > 0 {
                     AppDataManager.shared.invalidateScanCache()
-                    // A successful Airlift deploy consumes one
-                    // of the 2 free uses (Premium: no counting).
-                    // Failures never reach this branch, so a
-                    // failed attempt costs nothing.
-                    PremiumStore.recordAirliftDeploySuccess()
                 }
             }
         }
@@ -785,9 +538,6 @@ final class DeployManager: ObservableObject {
             )
         }
 
-        // 1. Backup first, when the container can be read
-        // locally at all. The grant is held across the whole
-        // deploy so the post-write size check can use it too.
         let handle = consumeExtension(containerPath)
         let hadGrant = handle > 0
         print("[Deploy] Airlift grant for \(containerPath) -> \(handle)")
@@ -808,9 +558,6 @@ final class DeployManager: ObservableObject {
                     try FileManager.default.copyItem(atPath: destPath, toPath: backupPath)
                     print("[Deploy] Airlift backed up \(file.relativePath)")
                 } catch {
-                    // A file whose backup failed is NOT deployed
-                    // at all — overwriting it without a backup
-                    // would destroy the original.
                     backupError[file.relativePath] = error.localizedDescription
                     print("[Deploy] Airlift backup failed for \(file.relativePath): \(error) — this file will not be deployed")
                 }
@@ -818,38 +565,9 @@ final class DeployManager: ObservableObject {
         }
         let deployableFiles = package.files.filter { backupError[$0.relativePath] == nil }
 
-        // 2. Write the deployable payloads with the exploit,
-        // one parent folder at a time. Files are grouped by
-        // their parent directory; each group stages its files
-        // FLAT (leaf names only) and goes through
-        // al_exploit_write_dir with the target set to that
-        // group's parent directory inside the container.
-        // (See the section header for why inject_folder is
-        // not used: its directory-asset move silently fails
-        // when the destination folder already exists.)
-        //
-        // Hidden files (leaf starts with '.') cannot go
-        // through either FFI path — write_dir skips them in
-        // Rust — so they are set aside here and reported
-        // honestly in section 3 instead of failing with a
-        // confusing size-check error.
         let writableFiles = deployableFiles.filter { !($0.relativePath as NSString).lastPathComponent.hasPrefix(".") }
         let unsupportedFiles = deployableFiles.filter { ($0.relativePath as NSString).lastPathComponent.hasPrefix(".") }
 
-        // 1a. Canary-gate each target folder BEFORE anything is
-        // cleared (fix 7). write_dir's rc=0 proves only that
-        // FileComplete messages were sent — the FFI never reads
-        // atc's post-FileComplete responses — so a folder is
-        // only written after the FFI's own canary
-        // (al_exploit_run) confirms a write lands there: it
-        // writes a canary file into the folder through the same
-        // symlink and reads it back through the reverse symlink
-        // (JSON: ok / exactBytesRecovered). A folder the canary
-        // does not confirm is never cleared and never written;
-        // its files fail honestly in section 3. The tunnel host
-        // must be set first — the canary needs the same route
-        // as the write. Grouping by parent directory happens
-        // here so the write loop below reuses the groups.
         "10.7.0.1".withCString { _ = al_set_target_host($0) }
         let pairingPath = PairingController.pairingFilePath()
         var groups: [String: [LoadedDeployFile]] = [:]
@@ -870,24 +588,6 @@ final class DeployManager: ObservableObject {
         }
         let canaryFailedFiles = writableFiles.filter { canaryFailedParents.contains(($0.relativePath as NSString).deletingLastPathComponent) }
 
-        // 1b. Clear each existing destination first, when the
-        // local grant exists (iOS 26/27). AirTraffic's file
-        // move does not replace a file that is already there
-        // (device-proven 2026-11-29: expected 33,413 bytes,
-        // found 22,656 — the old file still in place), and
-        // the FFI has no delete primitive — but the grant
-        // held for the backup already reaches the container,
-        // so the destination can be removed locally. Only
-        // files whose backup succeeded are cleared (a file
-        // whose backup failed never reached this step), and
-        // only in folders the canary confirmed (a folder the
-        // canary did not confirm is never touched). The backup
-        // + receipt from section 1 stay in place, so Deploy
-        // History can restore the original if the write below
-        // then fails. A destination that cannot be cleared is
-        // NOT written. Without a grant (iOS 17/18) nothing can
-        // be cleared — those files go through the write as
-        // before (limit 6).
         var clearError: [String: String] = [:]
         var clearedFiles: Set<String> = []
         if hadGrant {
@@ -908,9 +608,6 @@ final class DeployManager: ObservableObject {
         }
         let writableAfterClear = writableFiles.filter { clearError[$0.relativePath] == nil && !canaryFailedParents.contains(($0.relativePath as NSString).deletingLastPathComponent) }
 
-        // Nothing writable (every file failed its backup, its
-        // canary, or is a hidden file): skip the exploit calls
-        // — there is nothing to write.
         var rc: Int32 = 0
         var ffiError: String? = nil
         if !writableAfterClear.isEmpty {
@@ -926,10 +623,6 @@ final class DeployManager: ObservableObject {
                 }
                 defer { try? FileManager.default.removeItem(at: flatStageDir) }
                 let targetDir = parent.isEmpty ? containerPath : (containerPath as NSString).appendingPathComponent(parent)
-                // The FFI gets the normalized /var/... path
-                // (fix 7) — the canonical /private/var/...
-                // path stays for the local grant, backup and
-                // size checks.
                 let ffiTargetDir = airliftTargetPath(targetDir)
                 var callError: UnsafeMutablePointer<CChar>? = nil
                 let callRc = pairingPath.withCString { pairC in
@@ -949,10 +642,6 @@ final class DeployManager: ObservableObject {
         }
         print("[Deploy] Airlift write rc=\(rc) for \(containerPath)\(ffiError.map { " — \($0)" } ?? "")")
 
-        // 3. Per-file lines + receipt. A failed exploit call
-        // fails every file with its error; a successful one
-        // reports verified sizes when a grant exists, and
-        // "Sent via Airlift" (unverified) when it does not.
         var lines: [DeployRunLine] = []
         var receiptFiles: [DeployReceiptFile] = []
         var noteKeys: [String] = []
@@ -962,34 +651,19 @@ final class DeployManager: ObservableObject {
             lines.append(DeployRunLine(path: file.relativePath, ok: false, message: "Backup failed: \(backupError[file.relativePath] ?? "") — not deployed"))
             receiptFiles.append(DeployReceiptFile(path: file.relativePath, existedBefore: true, size: file.data.count, status: "failed"))
         }
-        // Hidden files were never staged and never written —
-        // neither FFI path can carry them (write_dir skips
-        // them in Rust). They fail here, honestly, instead
-        // of as a size-check mystery.
         for file in unsupportedFiles {
             lines.append(DeployRunLine(path: file.relativePath, ok: false, message: "Hidden files cannot be written via Airlift — the exploit skips files whose name starts with '.'"))
             receiptFiles.append(DeployReceiptFile(path: file.relativePath, existedBefore: existedBefore[file.relativePath] ?? false, size: file.data.count, status: "failed"))
         }
-        // Files whose destination could not be cleared were
-        // never staged and never written — the original is
-        // still in place, untouched.
         for file in package.files where clearError[file.relativePath] != nil {
             lines.append(DeployRunLine(path: file.relativePath, ok: false, message: "Could not clear the existing file before writing: \(clearError[file.relativePath] ?? "") — the original was left untouched"))
             receiptFiles.append(DeployReceiptFile(path: file.relativePath, existedBefore: true, size: file.data.count, status: "failed"))
         }
-        // Files in a folder the canary did not confirm were
-        // never cleared and never written — the originals are
-        // still in place, untouched.
         for file in canaryFailedFiles {
             let parent = (file.relativePath as NSString).deletingLastPathComponent
             lines.append(DeployRunLine(path: file.relativePath, ok: false, message: "Airlift check failed for \(parent.isEmpty ? "the container root" : parent): \(canaryDetail[parent] ?? "write not confirmed") — nothing was written"))
             receiptFiles.append(DeployReceiptFile(path: file.relativePath, existedBefore: existedBefore[file.relativePath] ?? false, size: file.data.count, status: "failed"))
         }
-        // If a file was cleared and the write then did not
-        // land, the original is copied back from its backup
-        // at once (fix 7: fix 6 left the cleared file
-        // missing). Returns a note for the result line, or
-        // nil when no restore applied.
         func restoreNote(for file: LoadedDeployFile) -> String? {
             guard existedBefore[file.relativePath] == true,
                   clearedFiles.contains(file.relativePath) else { return nil }
@@ -1031,11 +705,6 @@ final class DeployManager: ObservableObject {
                             ? "Replaced (\(wtFormatSize(Int64(file.data.count))))"
                             : "Created (\(wtFormatSize(Int64(file.data.count))))"))
                     } else {
-                        // Log expected vs actual so the next
-                        // device test is diagnostic: an old
-                        // file still in place, a truncated
-                        // write, and a live app rewriting its
-                        // own file all look different here.
                         let found = size?.int64Value
                         print("[Deploy] Airlift size check \(file.relativePath): expected \(file.data.count) bytes, found \(found.map { "\($0) bytes" } ?? "no file")")
                         let note = restoreNote(for: file).map { " — \($0)" } ?? ""
@@ -1072,22 +741,6 @@ final class DeployManager: ObservableObject {
         return result
     }
 
-    /// Normalize a container path for the Airlift FFI: strip a
-    /// leading "/private/var/" to "/var/". This mirrors
-    /// aircard's own exploit_find_container
-    /// (rust-core/src/exploit.rs, exploit_find_container),
-    /// which returns every container as /var/mobile/... — and
-    /// every working upstream container write (PosterBoard)
-    /// uses that form. Deploy previously passed the raw
-    /// canonical path from the local scan
-    /// (/private/var/mobile/Containers/...); the write then
-    /// reported rc=0 yet nothing landed (device-proven
-    /// 2026-11-29, fix 6). Only the string handed to the FFI
-    /// is normalized — the local grant, backup, size check and
-    /// restore keep using the canonical containerPath.
-    ///
-    /// Shared with PosterBoardManager (fix round 9) — the
-    /// same normalization applies to every FFI target.
     static func airliftTargetPath(_ path: String) -> String {
         if path.hasPrefix("/private/var/") {
             return "/var/" + path.dropFirst("/private/var/".count)
@@ -1121,12 +774,6 @@ final class DeployManager: ObservableObject {
         return (ok && exact, "ok=\(ok) exactBytesRecovered=\(exact)")
     }
 
-    /// Stage one parent folder's files FLAT (leaf names
-    /// only) into a fresh temp dir, ready for a single
-    /// al_exploit_write_dir call whose target is that
-    /// folder. Flat is a hard requirement: write_dir only
-    /// collects files sitting directly at the top level of
-    /// its source dir. Nil when staging fails.
     private static func stageFlatFilesForAirlift(_ files: [LoadedDeployFile]) -> URL? {
         let stageDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("airlift_deploy_\(UUID().uuidString)", isDirectory: true)
@@ -1248,9 +895,6 @@ final class DeployManager: ObservableObject {
         return DeployRunResult(lines: lines, receiptFolderName: folderName)
     }
 
-    /// Write data to a file: in place (truncate + write +
-    /// synchronize) when the file exists, created directly
-    /// when it does not.
     static func writeDataInPlace(path: String, data: Data) -> Bool {
         let files = FileManager.default
         if !files.fileExists(atPath: path) {
@@ -1300,9 +944,6 @@ final class DeployManager: ObservableObject {
             DispatchQueue.main.async {
                 self?.isRestoring = false
                 self?.restoreResult = result
-                // Container contents changed: the cached App
-                // Data scan is stale, so the next App Data
-                // visit rescans.
                 if result.succeeded > 0 {
                     AppDataManager.shared.invalidateScanCache()
                 }
@@ -1314,10 +955,6 @@ final class DeployManager: ObservableObject {
         let receipt = entry.receipt
         print("[Deploy] restore of \(entry.folderName) started (\(receipt.bundleID), scope \(receipt.scope))")
 
-        // A receipt whose deploy could not back anything up
-        // (Airlift on iOS 17/18) holds no originals at all:
-        // restoring would have to guess, so it refuses outright
-        // instead of deleting files it cannot replace.
         if receipt.backupUnavailable {
             print("[Deploy] restore refused — receipt \(entry.folderName) has no backup (Airlift could not read the originals)")
             return DeployRunResult(
@@ -1326,9 +963,6 @@ final class DeployManager: ObservableObject {
             )
         }
 
-        // The recorded container path is used while it still
-        // exists; otherwise the target is re-resolved by
-        // bundle ID, exactly like a fresh deploy.
         var containerPath = receipt.containerPath
         var isDirectory: ObjCBool = false
         let recordedExists = FileManager.default.fileExists(atPath: containerPath, isDirectory: &isDirectory) && isDirectory.boolValue
@@ -1412,18 +1046,6 @@ final class DeployManager: ObservableObject {
 }
 
 // MARK: - Package store & builder support
-//
-// Packages authored in the app live as folders in the App
-// Group container: DeployPackages/<id>/ holding a
-// manifest.json plus its payload files — the exact folder
-// layout loadPackage(from:) already accepts. Everything in
-// this section only ever reads or writes inside those
-// package folders. Validation is the loader's own
-// (buildPackage): a draft is saved only when the loader
-// would accept it, and deploying a stored package goes
-// through the same loadPackage -> resolve -> deploy path as
-// an externally picked one. Nothing here touches deployed
-// files or Deploy History receipts.
 
 struct StoredDeployPackageFile: Identifiable {
     let id = UUID()
@@ -1457,9 +1079,6 @@ extension DeployManager {
 
     // MARK: Store location
 
-    /// DeployPackages/ inside our own App Group container.
-    /// Nil when the group container does not resolve — the
-    /// builder then honestly reports the store as unavailable.
     static func packageStoreRootURL() -> URL? {
         guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroupResolver.resolvedGroup) else {
             print("[Deploy] App Group container unavailable — no package store.")
@@ -1491,11 +1110,6 @@ extension DeployManager {
         }
     }
 
-    /// Load one stored package folder through the regular
-    /// package loader, so a stored package is by construction
-    /// one the importer would accept. Nil when the folder
-    /// does not hold a valid package (yet — e.g. a new draft
-    /// whose manifest has never been saved).
     static func loadStoredPackage(folderURL: URL) -> StoredDeployPackage? {
         switch loadPackage(from: folderURL) {
         case .failure:
@@ -1521,10 +1135,6 @@ extension DeployManager {
 
     // MARK: Drafts & payloads
 
-    /// Create the folder for a brand-new package and return
-    /// its empty draft. Payloads are copied in as they are
-    /// added in the builder; the manifest is written on the
-    /// first save.
     static func makeNewStoredPackage() -> StoredDeployPackage? {
         guard let root = packageStoreRootURL() else { return nil }
         let id = UUID().uuidString
@@ -1542,10 +1152,6 @@ extension DeployManager {
         )
     }
 
-    /// Copy a picked file into a package folder under a
-    /// unique flat name (name, name-2, name-3, … before the
-    /// extension). Returns the payload name and size, or nil
-    /// when the copy fails.
     static func addPayload(to folderURL: URL, from sourceURL: URL, takenNames: Set<String>) -> (name: String, size: Int)? {
         let scoped = sourceURL.startAccessingSecurityScopedResource()
         defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
@@ -1565,17 +1171,6 @@ extension DeployManager {
         return (candidate, data.count)
     }
 
-    /// Add the contents of a picked .zip as payloads: every
-    /// entry becomes one payload file, stored flat under a
-    /// unique name, with its destination defaulting to the
-    /// entry's own path inside the archive — the zip knows
-    /// where its files go. manifest.json, __MACOSX noise
-    /// and .DS_Store entries are skipped: a builder zip is
-    /// imported whole through Import Package, not added
-    /// file by file. Returns the added rows, or an error
-    /// when the archive cannot be read or holds nothing
-    /// usable. Files already written are removed again on
-    /// failure, so a failed add leaves nothing behind.
     static func addZipPayloads(to folderURL: URL, from sourceURL: URL, takenNames: Set<String>) -> Result<[(name: String, destination: String, size: Int)], DeployError> {
         let scoped = sourceURL.startAccessingSecurityScopedResource()
         defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
@@ -1614,9 +1209,6 @@ extension DeployManager {
         return .success(rows)
     }
 
-    /// Remove a payload file from a package folder (used
-    /// when its entry is removed in the builder). Only ever
-    /// touches the package's own folder.
     static func removePayload(from folderURL: URL, payloadName: String) {
         let url = folderURL.appendingPathComponent(payloadName)
         do {
@@ -1627,9 +1219,6 @@ extension DeployManager {
         }
     }
 
-    /// A payload name that collides with nothing: not with
-    /// the names already used by the draft and not with a
-    /// file already sitting in the package folder.
     private static func uniquePayloadName(for original: String, takenNames: Set<String>, folderURL: URL?) -> String {
         let ns = original as NSString
         let base = ns.deletingPathExtension
@@ -1646,13 +1235,6 @@ extension DeployManager {
 
     // MARK: Saving
 
-    /// Validate the draft exactly like the loader validates
-    /// an imported package and, only when it passes, write
-    /// manifest.json into the package folder. A rejected
-    /// draft leaves the manifest on disk untouched; nothing
-    /// outside the package folder is ever written. The
-    /// returned package is reloaded from disk, so the
-    /// builder afterwards shows the canonical stored form.
     static func saveStoredPackage(_ package: StoredDeployPackage) -> Result<StoredDeployPackage, DeployError> {
         do {
             try FileManager.default.createDirectory(at: package.folderURL, withIntermediateDirectories: true)
@@ -1704,12 +1286,6 @@ extension DeployManager {
 
     // MARK: Import & delete
 
-    /// Copy an externally picked package into the store and
-    /// return it ready for the builder. The package is
-    /// loaded and validated by the regular loader first;
-    /// payloads are flattened to sit flat next to the new
-    /// manifest.json. A failed import leaves no folder
-    /// behind.
     static func importIntoStore(from url: URL) -> Result<StoredDeployPackage, DeployError> {
         let loaded: LoadedDeployPackage
         switch loadPackage(from: url) {
@@ -1750,10 +1326,6 @@ extension DeployManager {
         }
     }
 
-    /// Delete a stored package folder. Only folders directly
-    /// inside DeployPackages/ can be removed; files the
-    /// package already deployed and Deploy History receipts
-    /// live elsewhere and are not touched.
     @discardableResult
     static func deleteStoredPackage(_ package: StoredDeployPackage) -> Bool {
         guard let root = packageStoreRootURL() else { return false }
@@ -1774,13 +1346,6 @@ extension DeployManager {
 
     // MARK: Export
 
-    /// Zip a stored package (manifest.json plus exactly the
-    /// payloads its manifest names) into ONE .zip file in
-    /// the temporary directory and return its URL for
-    /// sharing — the v5 artifact the user saves (in Files)
-    /// and Deploy imports. Entries are stored, not
-    /// compressed — the subset the app's own ZIP reader
-    /// accepts.
     static func exportZipURL(for package: StoredDeployPackage) -> URL? {
         var entries: [(name: String, data: Data)] = []
         let manifestURL = package.folderURL.appendingPathComponent("manifest.json")
@@ -1818,9 +1383,6 @@ extension DeployManager {
 
     // MARK: Minimal ZIP writer (stored entries)
 
-    /// Build a ZIP archive with stored (uncompressed)
-    /// entries, UTF-8 names — all the bundled reader and
-    /// standard tools need.
     static func makeStoredZip(entries: [(name: String, data: Data)]) -> Data {
         func le16(_ value: UInt16) -> Data {
             var v = value.littleEndian
@@ -1890,9 +1452,6 @@ extension DeployManager {
         return out
     }
 
-    /// CRC-32 (the ZIP polynomial), for the stored entries
-    /// written by makeStoredZip. The table is rebuilt per
-    /// call — exports are small and infrequent.
     private static func crc32(_ data: Data) -> UInt32 {
         let table: [UInt32] = (0..<256).map { i -> UInt32 in
             var c = UInt32(i)

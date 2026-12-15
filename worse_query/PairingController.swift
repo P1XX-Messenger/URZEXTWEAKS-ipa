@@ -1,24 +1,10 @@
 // MARK: - On-device Get Pairing File (v6.1)
-//
 // Ported from adnan120hz/aircard-ios (PairingController.swift):
-// drives the RPPairing host so the app itself obtains the pairing
-// file on iOS 27 — no import, no computer. The host pretends to
-// be a Mac (model Mac17,7); the user approves a 6-digit PIN in
-// Settings › Privacy & Security › Developer Mode › Pair with
-// WorkTweaks. The pairing file is written to Documents as
-// worktweaks_pairing.plist + airlift_pairing.plist (the canonical
-// names PairingStore already uses).
-//
-// Only the names were adapted (host WorkTweaks, UserDefaults key
-// wtPairingHostAltIRK); the RPPairing flow is aircard's.
 
 import Foundation
 import Combine
 import AirliftFFI
 
-/// Drives the RPPairing host: requests Local Network, keeps the app alive while
-/// the user approves the PIN in Settings, advertises the service over Bonjour,
-/// and runs `al_pairing_run_host` off the main thread.
 @MainActor
 final class PairingController: ObservableObject {
 
@@ -105,10 +91,6 @@ final class PairingController: ObservableObject {
         storedAltIRK = ""
     }
 
-    /// Path where the pairing file is written or read from.
-    /// Checks for canonical worktweaks_pairing.plist, airlift_pairing.plist,
-    /// the legacy aircard_pairing.plist (migrated to the new name on sight),
-    /// or a custom path.
     static func pairingFilePath() -> String {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let worktweaksPath = dir.appendingPathComponent("worktweaks_pairing.plist").path
@@ -275,7 +257,6 @@ final class PairingController: ObservableObject {
             resolve(.failure(PairingError.failed(message)))
         }
     }
-
 
     // MARK: Bonjour advertising
 

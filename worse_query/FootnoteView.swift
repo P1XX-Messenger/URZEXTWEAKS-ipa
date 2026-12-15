@@ -1,17 +1,6 @@
 import SwiftUI
 
 // MARK: - Lock Screen Footnote editor
-//
-// One editor, reached from the Tweaks tab's Add feature
-// section. All
-// work goes through FootnoteManager (directory grant,
-// read-modify-write in place, verify by re-reading). When the
-// directory grant or the read fails, the page shows an honest
-// blocked state and nothing can be written from here.
-//
-// Since v3.8 the page renders as Liquid Glass cards
-// (WTGlassPage/WTSectionCard), like every other page —
-// presentation only; the editor behaves exactly as before.
 
 struct FootnoteView: View {
     @EnvironmentObject private var wtLang: WTLangStore

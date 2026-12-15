@@ -1,55 +1,8 @@
-// WTSystemLanguage.swift — "System" language choice (v7.0, 20 languages)
-//
-// Resolves the iOS system language (Locale.preferredLanguages,
-// the user's ordered preference list) to the WorkTweaks
-// language table that best matches it. Pure function: no
-// UserDefaults, no side effects, never returns .system.
-//
-// Resolution order, per system tag, first match wins:
-//   1. Exact full-tag match against a WTLanguage raw value
-//      ("zh-HK" -> zhHK, "ms-BN" -> msBN, "en-SG" -> enSG,
-//      "pt-BR" -> ptBR, ...). Tags are compared
-//      case-insensitively; "-" and "_" are both accepted.
-//   2. Language + script: "zh-Hant" (any region) -> zhHK
-//      (Traditional), "zh-Hans" -> zhHans (Simplified).
-//      This is what catches "zh-Hant-HK" / "zh-Hant-TW".
-//   3. Language + region, Chinese only: "zh-TW" / "zh-MO"
-//      -> zhHK, "zh-CN" / "zh-SG" / "zh-MY" -> zhHans.
-//   4. Base language: "id" ("in" is the legacy alias) -> id,
-//      "vi" -> vi, "ru" -> ru, "ar" -> ar, "es" -> es,
-//      "fr" -> fr, "eu" -> eu, "ms" -> ms, "fa" -> fa,
-//      "ro" -> ro, "ur" -> ur, "ko" -> koKP, "pt" -> ptBR,
-//      "en" -> enUS.
-//      - "ko" -> koKP and "pt" -> ptBR are approximations:
-//        koKP is the only Korean table and ptBR the only
-//        Portuguese table. "en" -> enUS is deliberate: the
-//        en-SG / en-PG / en-NG tables are exact-match only,
-//        so "en-GB" / "en-AU" / ... use main English.
-//      - "eu" maps only on the exact tag "eu"; Basque
-//        confirmed by the user 2026-12-10 as a European
-//        language.
-//   5. Bare "zh" (no script, no region) -> zhHans:
-//      Simplified is the main Chinese table.
-// Tags are tried in preferredLanguages order; a tag with no
-// match is skipped and the next preference is tried. If
-// nothing matches, the fallback is .enUS (English, the main
-// language) — never a crash, never an empty UI.
-//
-// DEPENDENCY: this file uses the 11 new WTLanguage cases
-// from PATCHES-B (eu, ms, msBN, enSG, fa, ro, ur, zhHK,
-// enPG, enNG, koKP) and the .system case from
-// PATCHES-SYSTEMLANG. Apply PATCHES-B first, then
-// PATCHES-SYSTEMLANG; CI is the syntax check (no swiftc
-// on this machine).
 
 import Foundation
 
 enum WTSystemLanguage {
 
-    /// Resolve the system language to a concrete WorkTweaks
-    /// language. Defaults to the live iOS preference list.
-    /// The `preferredLanguages` parameter exists so the
-    /// resolution can be unit-tested with fixed lists.
     static func resolve(preferredLanguages: [String] = Locale.preferredLanguages) -> WTLanguage {
         for tag in preferredLanguages {
             if let match = match(tag) { return match }

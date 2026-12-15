@@ -57,12 +57,6 @@ struct WTCardMascotRow: View {
 
     @AppStorage("wt.mascotsEnabled") private var mascotsEnabled = false
 
-    /// The eight friends for a variant, in row order
-    /// (left to right) — a rotating window of eight over
-    /// the five mascot slots, so every card shows a
-    /// different lineup. Also used by the intro
-    /// (WelcomeView), which rotates the lineup with the
-    /// page and shows the first six.
     static func kinds(for variant: Int) -> [MascotFriendKind] {
         let all = MascotFriendKind.allCases
         let start = ((variant % all.count) + all.count) % all.count
@@ -71,10 +65,6 @@ struct WTCardMascotRow: View {
 
     var body: some View {
         if mascotsEnabled {
-            // The lineup repeats an artwork (only the
-            // Apple logo and two iPhone symbols exist),
-            // so the row is keyed by position, not by
-            // kind — keying by kind would collide.
             HStack(spacing: 16) {
                 ForEach(Array(Self.kinds(for: variant).enumerated()), id: \.offset) { _, kind in
                     MascotFriendView(kind: kind, size: size)

@@ -4,31 +4,7 @@ import Foundation
 import UIKit
 
 // MARK: - PosterBoard wallpaper maker
-//
-// Builds a PosterBoard wallpaper descriptor on-device from a photo
-// or a video, then hands the finished folder to PosterBoardManager
-// for install (same grant / copy / verify / receipt path as a
-// .tendies import, so a made wallpaper can be listed and deleted
-// exactly like an imported one).
-//
 // Format (verified against Pocket Poster, leminlimez, GPL-3.0 —
-// its VideoHandler.createCaml is the recipe this builder follows,
-// and its blank Floating layer + providerInfo blob ship in
-// PosterBoardTemplate.swift; CAPlayground's template verified the
-// descriptor layout):
-//   - video: AVAssetReader frames (32BGRA) -> JPEG 0.7 assets,
-//     main.caml with a CAKeyframeAnimation on "contents"
-//     (beginTime 1e-100, repeatCount inf), index.xml with the real
-//     pixel size. First 12 seconds only, sampled at most 30 fps.
-//   - photo: the same builder with a single still frame.
-//   - descriptor: CollectionsPoster extension, fresh random ID
-//     9999...99999 (same range installers randomize to), folder
-//     and file names derived from the device's screen class
-//     (e.g. 390w-844h@3x~iphone), so the wallpaper belongs to
-//     this device instead of the template's iPad class.
-// A still photo as a one-frame animation is the natural adaptation
-// of the video path — it has not been device-tested yet, and the
-// maker says so in the Log when one is built.
 
 enum PosterBoardMakerError: LocalizedError {
     case noVideoTrack
@@ -54,9 +30,6 @@ enum PosterBoardMaker {
 
     // MARK: Screen class
 
-    /// "390w-844h@3x~iphone" style class for this device, from
-    /// its native bounds — Placard computes it the same way at
-    /// runtime instead of hardcoding the template's class.
     static func screenClass() -> String {
         let screen = UIScreen.main
         let native = screen.nativeBounds.size
@@ -69,9 +42,6 @@ enum PosterBoardMaker {
 
     // MARK: Build
 
-    /// Builds a complete descriptor folder in a fresh temp dir and
-    /// returns its URL. `photo` and `videoURL` are mutually
-    /// exclusive; exactly one must be set.
     static func buildDescriptor(
         name: String,
         photo: UIImage?,

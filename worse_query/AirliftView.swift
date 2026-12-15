@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// Airlift tab — the aircard features ported into WorkTweaks:
-/// custom Passcode Themes (.passthm) and custom Apple Wallet card art.
-/// Both write through the AirliftFFI exploit, so both need a pairing
-/// file (Sandbox → Utilities → Get Pairing File) and a loopback VPN
-/// is strongly recommended while they run.
 struct AirliftView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @State private var transport = TransportGate.check()

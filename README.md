@@ -1,4 +1,4 @@
-> **Modified fork of WorkTweaks.** Subscription and premium checks are neutralized, and developer promotion has been removed from onboarding. Distributed under the AGPL-3.0.
+> **Modified fork of WorkTweaks.** All subscription, paywall and redeem-code code is removed and every feature is free. The original developer's promotion (TikTok, paid sign-in site, support chats) and the paid Plus/Pro package repos (online-game cheat packages) are removed. Distributed under the AGPL-3.0, per §5(a).
 
 <p align="center">
   <img src="icon-rounded.png" width="160" alt="WorkTweaks icon">

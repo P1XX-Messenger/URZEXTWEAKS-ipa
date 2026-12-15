@@ -2,27 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - Disable Full Liquid Glass page (Phase 1 + Phase 2 + Phase 3)
-//
-// Lists full backups of this iPhone, starts a new one, and
-// opens the backup browser. Restore IS here: the Restore
-// section lists ONLY backups with saved modifications, and
-// the confirm view (FullBackupRestoreConfirmView) runs the
-// pre-restore checks before a full restore of the MODIFIED
-// backup. A raw/unmodified backup is never restorable —
-// it does not appear in the Restore section and no restore
-// action exists for it anywhere on this page.
-//
-// iOS range 26.0 – 27.3 beta 1, enforced by
-// SupportInfo.normalDeployGate — the same gate as Normal
-// Deploy, so the feature can never disagree with Deploy
-// about a version. Outside the range the page shows the
-// honest blocked state instead of a Start button.
-//
-// Honest caveat, shown on the page and never softened:
-// whether the Liquid Glass keys do anything on iOS 27 is
-// UNVERIFIED. This feature delivers the mechanism (full
-// backup → browse → edit → restore the modified backup);
-// it does not promise the effect.
 
 struct FullBackupView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -30,19 +9,12 @@ struct FullBackupView: View {
     @State private var transportStatus = TransportGate.check()
     @State private var restoreBackup: FullBackupSummary? = nil
 
-    /// Current-batch percent (0–100) from the engine's
-    /// bytesDone/bytesTotal, when the engine reports a
-    /// total. Per-batch, NOT overall — see
-    /// FullBackupManager.handleProgress.
     private var backupPercent: Int? {
         guard manager.progressBytesTotal > 0 else { return nil }
         let pct = Int(Double(manager.progressBytesDone) / Double(manager.progressBytesTotal) * 100)
         return min(100, max(0, pct))
     }
 
-    /// Elapsed run time as m:ss (or h:mm:ss past an hour).
-    /// Plain clock math from the manager's run-start date —
-    /// no timer progress is ever invented.
     private func elapsedString(from start: Date, now: Date) -> String {
         let total = max(0, Int(now.timeIntervalSince(start)))
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
@@ -126,12 +98,6 @@ struct FullBackupView: View {
                                     Text(wtLang.tr("Downloaded: %@ of %@", ByteCountFormatter.string(fromByteCount: Int64(manager.progressBytesDone), countStyle: .file), ByteCountFormatter.string(fromByteCount: Int64(manager.progressBytesTotal), countStyle: .file)))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                    // Per-batch honesty: the engine's
-                                    // bytes/files counters reset each
-                                    // DL upload batch (see
-                                    // FullBackupManager.handleProgress),
-                                    // so this percent is the current
-                                    // batch's, never the whole backup's.
                                     Text(wtLang.tr("Percent is for the current batch, not the whole backup."))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
@@ -141,11 +107,6 @@ struct FullBackupView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 if let startedAt = manager.backupStartedAt {
-                                    // Elapsed clock + stall banner, driven
-                                    // by a 1s timeline — the clock only
-                                    // reads the manager's run-start date
-                                    // and last-movement date; no progress
-                                    // is ever faked with a timer.
                                     TimelineView(.periodic(from: .now, by: 1)) { context in
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(wtLang.tr("Elapsed: %@", elapsedString(from: startedAt, now: context.date)))
@@ -257,12 +218,6 @@ struct FullBackupView: View {
                 }
             }
 
-            // Restore — MODIFIED backups only (user hard rule
-            // 2026-12-02). A backup with no saved modifications
-            // never appears here, and no restore action exists
-            // for a raw backup anywhere on this page. The list
-            // is filtered by manager.hasSavedModifications, and
-            // the confirm view re-checks before restoring.
             if manager.gateReason == nil {
                 let modifiedBackups = manager.backups.filter { manager.hasSavedModifications(udid: $0.udid) }
                 WTSectionCard(header: wtLang.tr("Restore"), headerIcon: "arrow.counterclockwise") {
@@ -340,14 +295,6 @@ struct FullBackupView: View {
                 }
             }
 
-            // A pre-start refusal is NOT a failed run: it
-            // gets its own card and header ("Cannot start
-            // backup", orange) instead of sharing the red
-            // failure card. lastError below is only a run
-            // that actually started and failed (or a
-            // finished backup whose manifest failed
-            // validation, shown next to "Full backup
-            // finished.").
             if let refusal = manager.startRefusal {
                 WTSectionCard(header: wtLang.tr("Cannot start backup")) {
                     Text(refusal)
@@ -393,41 +340,6 @@ struct FullBackupView: View {
 }
 
 // MARK: - Backup browser
-//
-// File-manager-style browser over ALL files in the backup
-// from Manifest.db. Top level = domains, then path
-// components as folders with folder icons; tap a folder to
-// drill in, breadcrumb to go back up. Files open in
-// FullBackupFileDetailView (unchanged). Search shows flat
-// matching results across domain + path. The browser reads
-// the EDITED duplicate when one exists (so saved edits are
-// visible) and the pristine backup otherwise; the pristine
-// copy is never written by any path here.
-//
-// Jump-to shortcuts: TWO Liquid Glass targets. (1) the
-// feature-flags Global.plist — SystemPreferencesDomain,
-// FeatureFlags/Global.plist (on-device
-// /var/preferences/FeatureFlags/Global.plist, the file the
-// verified iOS 26.6 flag set came from). (2) the per-domain
-// SwiftUI flag plist — HomeDomain,
-// Library/Preferences/FeatureFlags/Domain/SwiftUI.plist
-// (on-device /Library/Preferences/FeatureFlags/Domain/
-// SwiftUI.plist, holding only Solarium Enabled = false).
-// Each jump resolves its file inside the loaded manifest
-// entries and navigates to its file detail; when a file is
-// not in this backup it says so inline instead of
-// navigating anywhere. Neither file is claimed
-// authoritative: whether iOS reads the Domain file or
-// Global.plist, and whether the Domain file is even in a
-// backup, are both unverified — the device test decides.
-//
-// Unfinished backup: when Manifest.db is missing (the
-// backup never finished — 0 files transferred, so the
-// device never created Manifest.db), the browser shows an
-// honest state with Retry Backup and Delete Unfinished
-// Backup instead of the file list. The list, jump, search
-// and Add File all need the manifest, so they stay hidden
-// until a backup with a readable manifest is loaded.
 
 struct FullBackupBrowserView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -454,24 +366,12 @@ struct FullBackupBrowserView: View {
     @State private var repairMessage: String? = nil
     @State private var showRepairResult = false
 
-    /// One Liquid Glass jump target. `domain` is the
-    /// expected domain (shown in the row). When
-    /// `strictDomain` is false the relativePath alone
-    /// identifies the file — it still resolves if the
-    /// manifest lists that path under another domain.
     private struct JumpTarget {
         let domain: String
         let relativePath: String
         let strictDomain: Bool
     }
 
-    /// The TWO Liquid Glass jump targets: (1) the
-    /// feature-flags Global.plist — SystemPreferencesDomain,
-    /// FeatureFlags/Global.plist; (2) the
-    /// per-domain SwiftUI flag plist — HomeDomain,
-    /// Library/Preferences/FeatureFlags/Domain/SwiftUI.plist
-    /// (SwiftUI.Solarium Enabled = false, same flag as in
-    /// Global.plist, one file per domain).
     private static let liquidGlassTargets: [JumpTarget] = [
         JumpTarget(domain: "SystemPreferencesDomain", relativePath: "FeatureFlags/Global.plist", strictDomain: true),
         JumpTarget(domain: "HomeDomain", relativePath: "Library/Preferences/FeatureFlags/Domain/SwiftUI.plist", strictDomain: false),
@@ -489,10 +389,6 @@ struct FullBackupBrowserView: View {
         manager.hasEditedCopy(for: backup.udid)
     }
 
-    /// A jump target's manifest entry, when this backup
-    /// contains it. Nil while loading or when the file is
-    /// not in this backup. Target 1 matches domain + path;
-    /// target 2 matches by relativePath under any domain.
     private func liquidGlassEntry(for target: JumpTarget) -> FullBackupFileEntry? {
         entries.first {
             $0.relativePath == target.relativePath
@@ -500,12 +396,6 @@ struct FullBackupBrowserView: View {
         }
     }
 
-    /// True once loading finished and there is no manifest
-    /// to browse: Manifest.db missing/unreadable on an
-    /// unfinished backup, or an unfinished backup with 0
-    /// files in it. (A finished backup whose manifest cannot
-    /// be read is a different failure and keeps its own
-    /// error card with retry actions below.)
     private var showUnfinishedState: Bool {
         guard didLoad else { return false }
         if loadError != nil { return !backup.finished }
@@ -530,15 +420,6 @@ struct FullBackupBrowserView: View {
         var id: String { name }
     }
 
-    /// Path components of an entry below the current folder.
-    /// folderPath is [domain, subfolder, ...]; the returned
-    /// components are the entry's relativePath split, after
-    /// dropping the subfolders already descended into. Nil
-    /// when the entry is not under the current folder. The
-    /// first `descended` components must EQUAL the drilled-in
-    /// subfolders — merely counting them would leak files
-    /// from sibling folders (e.g. Library/SMS/sms.db into
-    /// Library/Preferences) at depth 2 and below.
     private func remainingComponents(of entry: FullBackupFileEntry) -> [String]? {
         guard !folderPath.isEmpty else { return nil }
         guard entry.domain == folderPath[0] else { return nil }
@@ -549,9 +430,6 @@ struct FullBackupBrowserView: View {
         return Array(parts.dropFirst(descended))
     }
 
-    /// Subfolders at the current folder, with the number of
-    /// files below each (recursive). At the top level the
-    /// "folders" are the domains.
     private var currentFolders: [BrowserFolder] {
         if folderPath.isEmpty {
             let grouped = Dictionary(grouping: entries, by: \.domain)
@@ -569,9 +447,6 @@ struct FullBackupBrowserView: View {
         }
     }
 
-    /// Files directly inside the current folder, sorted by
-    /// path. Empty at the top level — every file belongs to
-    /// a domain.
     private var currentFiles: [FullBackupFileEntry] {
         guard !folderPath.isEmpty else { return [] }
         return entries.filter {
@@ -580,9 +455,6 @@ struct FullBackupBrowserView: View {
         }.sorted { $0.relativePath < $1.relativePath }
     }
 
-    /// Breadcrumb crumbs: the backup name, then each folder
-    /// in the drill-down path. Tapping crumb i jumps back up
-    /// to folderPath.prefix(i).
     private var breadcrumb: [String] {
         [backup.deviceName] + folderPath
     }
@@ -626,11 +498,6 @@ struct FullBackupBrowserView: View {
                     .padding(.vertical, 10)
                 }
             } else if showUnfinishedState {
-                // Unfinished backup: Manifest.db never
-                // appeared, so there is nothing to browse.
-                // Explain why, and offer Retry or Delete.
-                // The file list, jump, search and Add File
-                // all need the manifest, so they stay hidden.
                 WTSectionCard(header: wtLang.tr("Unfinished"), headerIcon: "externaldrive.fill") {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(wtLang.tr("This backup never finished — 0 files were transferred, so the device never created Manifest.db. That file only appears once the backup starts transferring files."))
@@ -662,15 +529,6 @@ struct FullBackupBrowserView: View {
                     .padding(.vertical, 10)
                 }
             } else if let loadError {
-                // Finished backup whose manifest cannot be
-                // read — a different failure from an
-                // unfinished backup, so it keeps its own
-                // card instead of the unfinished state.
-                // The Finished badge above stays honest
-                // (the device did finish); the card shows
-                // the specific reason, a re-read retry, and
-                // Retry Backup + Delete Backup. The backup
-                // is NOT relabelled Unfinished.
                 WTSectionCard {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(wtLang.tr("The backup finished, but its Manifest.db could not be read."))
@@ -723,15 +581,6 @@ struct FullBackupBrowserView: View {
                         .padding(.vertical, 10)
                 }
             } else {
-                // Jump to the Liquid Glass targets: the
-                // feature-flags Global.plist and the
-                // per-domain SwiftUI flag plist. Each row
-                // resolves its file inside the loaded
-                // manifest; when a file is not in this
-                // backup the inline note says so and the row
-                // stays disabled — never a dead navigation.
-                // The footer states both unknowns honestly:
-                // neither file is claimed authoritative.
                 WTSectionCard(
                     header: wtLang.tr("Jump to Liquid Glass keys"),
                     headerIcon: "magnifyingglass",
@@ -941,11 +790,6 @@ struct FullBackupBrowserView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    // Repair Manifest (edited copy only):
-                    // fixes rows whose timestamps are not
-                    // plain numbers, so the iPhone accepts
-                    // the manifest at restore. Only needed
-                    // for backups edited by an older build.
                     if isBrowsingEditedCopy {
                         Divider().padding(.leading, 14)
                         Button {
@@ -961,13 +805,6 @@ struct FullBackupBrowserView: View {
                         .disabled(isRepairing)
                     }
                 }
-                // Re-read the manifest when an Add / Create
-                // sheet dismisses (2026-12-04 audit): the
-                // sheet may have created the edited duplicate
-                // and added a row to it, and the entries loaded
-                // onAppear are otherwise stale — the new file
-                // or folder would not appear until leaving and
-                // re-entering the browser.
                 .sheet(isPresented: $showAddFile, onDismiss: { loadEntries() }) {
                     FullBackupAddFileSheet(backup: backup)
                 }
@@ -1014,9 +851,6 @@ struct FullBackupBrowserView: View {
         }
     }
 
-    /// Run the manifest repair off the main thread (it scans
-    /// every row), then show the result and re-read the
-    /// manifest.
     private func runRepair() {
         isRepairing = true
         let dir = browseDir
@@ -1063,10 +897,6 @@ struct FullBackupBrowserView: View {
         entry.relativePath.split(separator: "/").last.map(String.init) ?? entry.relativePath
     }
 
-    /// Re-read the manifest after a failed load (the
-    /// "Try Again" button on the finished-but-unreadable
-    /// card). Resets the loading state so the spinner
-    /// shows again while the direct reader runs.
     private func retryLoad() {
         didLoad = false
         loadError = nil
@@ -1096,17 +926,6 @@ struct FullBackupBrowserView: View {
 }
 
 // MARK: - File detail
-//
-// Shows the blob for one manifest row: domain, path,
-// fileID, size, SHA-1. Plist files open in the general
-// PlistEditor engine (on the EDITED duplicate — the editor
-// never sees the pristine blob); text files open in a plain
-// viewer; anything else shows size + blob hash only.
-//
-// The Manifest inspector dumps the decoded MBFile blob keys
-// for the selected file — that dump is how the first real
-// iOS 27 backup answers the manifest question, and it is
-// recorded to the Log.
 
 struct FullBackupFileDetailView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -1132,10 +951,6 @@ struct FullBackupFileDetailView: View {
     @State private var deleteFileMessage: String? = nil
     @State private var deleteFileFailed = false
 
-    /// True when the blob in the edited copy differs from the
-    /// pristine blob — i.e. this file has a saved edit.
-    /// (The manager API is still named isFileStaged; this
-    /// view-local name is the view's own wording.)
     private var isEdited: Bool {
         manager.isFileStaged(udid: backup.udid, fileID: entry.fileID)
     }
@@ -1173,9 +988,6 @@ struct FullBackupFileDetailView: View {
                 }
             }
 
-            // Manifest inspector — dumps the decoded
-            // `file`-blob plist keys for this file and
-            // records the dump to the Log.
             WTSectionCard(footer: wtLang.tr("Manifest dump saved to the Log.")) {
                 Button {
                     inspectorDump = FullBackupManifestReader.inspectFileBlob(
@@ -1257,12 +1069,6 @@ struct FullBackupFileDetailView: View {
                 .buttonStyle(.plain)
             }
 
-            // Saved edit + commit. Save writes the edit into
-            // the backup for real (blob rewritten, Manifest.db
-            // Size updated) — the honest caveat is that the
-            // device has not yet proven it accepts the edit
-            // on restore. The edited file can still be
-            // exported and checked.
             if isEdited {
                 WTSectionCard(
                     header: wtLang.tr("Edited copy"),
@@ -1309,13 +1115,6 @@ struct FullBackupFileDetailView: View {
                 }
             }
 
-            // Delete this one file from the EDITED duplicate
-            // only — the pristine backup is never touched.
-            // After a delete, Add File accepts the same path
-            // again, so a bad add (for example an empty file)
-            // can be fixed without deleting the whole backup.
-            // Folders cannot be deleted (their children rows
-            // would be orphaned).
             if entry.flags == 1 {
                 WTSectionCard(
                     header: wtLang.tr("Delete File"),
@@ -1351,10 +1150,6 @@ struct FullBackupFileDetailView: View {
         .onAppear {
             loadBlob()
         }
-        // "Ready to restore?" — hardcoded English, exactly as
-        // the user worded it (not via WTLang). "Later" dismisses
-        // only; "Now" opens the restore confirm sheet for this
-        // backup, which lists the saved modifications.
         .alert("Ready to restore?", isPresented: $showRestorePrompt) {
             Button("Later", role: .cancel) {}
             Button("Now") { showRestoreConfirm = true }
@@ -1423,10 +1218,6 @@ struct FullBackupFileDetailView: View {
         }
     }
 
-    /// Save the edit into the backup: sync Manifest.db's Size
-    /// to the edited blob's byte count (FullBackupManifestWriter
-    /// does the write). On success the "Ready to restore?"
-    /// popup offers the restore flow for this backup.
     private func commitEdit() {
         guard !isCommitting else { return }
         isCommitting = true
@@ -1452,12 +1243,6 @@ struct FullBackupFileDetailView: View {
         }
     }
 
-    /// Delete this file from the edited duplicate (the
-    /// edited copy is prepared first when it does not exist
-    /// yet, exactly like Open in Plist Editor). On success
-    /// the detail view dismisses — the browser re-reads the
-    /// manifest on appear, so the deleted file is gone from
-    /// the list and Add File accepts the path again.
     private func deleteFile() {
         guard !isDeletingFile else { return }
         isDeletingFile = true
@@ -1497,9 +1282,6 @@ struct FullBackupFileDetailView: View {
         }
     }
 
-    /// Text when the blob decodes as UTF-8 and holds no NUL
-    /// bytes (a binary file that happens to decode is not
-    /// shown as text).
     private func isTextData(_ data: Data) -> Bool {
         guard !data.isEmpty, !data.contains(0),
               String(data: data, encoding: .utf8) != nil else { return false }
@@ -1526,15 +1308,6 @@ struct FullBackupTextViewerView: View {
 }
 
 // MARK: - Add file to the edited backup
-//
-// New blob + new Manifest.db row. The content comes from a
-// file the user picks (Choose File) — its RAW BYTES become
-// the blob, so a .plist arrives byte-exact. There is no
-// copy-paste in this flow: the tester saves the file to
-// Files first (for example from Telegram), then picks it
-// here. The add writes into the edited copy for real;
-// whether the device accepts it on restore is unverified
-// until a restore is tested.
 
 struct FullBackupAddFileSheet: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -1625,9 +1398,6 @@ struct FullBackupAddFileSheet: View {
                         || relativePath.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
-                // Generate the verified Global.plist in-app —
-                // no file to pick, no paste: the app writes the
-                // exact bytes itself (see generateGlobalPlist).
                 WTSectionCard(
                     header: wtLang.tr("Generate Global.plist"),
                     footer: wtLang.tr("Creates the verified Global.plist that turns Liquid Glass off and adds it as SystemPreferencesDomain / FeatureFlags/Global.plist.")
@@ -1650,10 +1420,6 @@ struct FullBackupAddFileSheet: View {
                     Button(wtLang.tr("Cancel")) { dismiss() }
                 }
             }
-            // Any file can be picked — Add File is generic.
-            // The writer validates the bytes (empty refused;
-            // a .plist target must parse as a property list)
-            // before writing anything.
             .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):
@@ -1664,10 +1430,6 @@ struct FullBackupAddFileSheet: View {
                     failed = true
                 }
             }
-            // Same "Ready to restore?" popup as after Save
-            // (hardcoded English, exactly as the user worded
-            // it — not via WTLang). "Later" dismisses only;
-            // "Now" opens the restore confirm sheet.
             .alert("Ready to restore?", isPresented: $showRestorePrompt) {
                 Button("Later", role: .cancel) {}
                 Button("Now") { showRestoreConfirm = true }
@@ -1678,10 +1440,6 @@ struct FullBackupAddFileSheet: View {
         }
     }
 
-    /// Read the picked file's raw bytes into the sheet.
-    /// An empty file is refused at pick time (the writer
-    /// refuses it again — this is only the early message).
-    /// A .plist target is validated by the writer on Add.
     private func readChosenFile(_ url: URL) {
         guard url.startAccessingSecurityScopedResource() else {
             message = "Could not read the chosen file."
@@ -1705,10 +1463,6 @@ struct FullBackupAddFileSheet: View {
         failed = false
     }
 
-    /// Shared edited-copy write for Add File and Generate:
-    /// prepare the edited duplicate, run the writer on a
-    /// background queue, report the result. On success the
-    /// "Ready to restore?" popup offers the restore flow.
     private func runEditedWrite(_ work: @escaping (URL) -> Result<String, FullBackupManifestError>, logLabel: String) {
         guard !isWorking else { return }
         isWorking = true
@@ -1762,11 +1516,6 @@ struct FullBackupAddFileSheet: View {
         }, logLabel: "add file")
     }
 
-    /// Generate the verified Global.plist in-app and add it
-    /// as SystemPreferencesDomain / FeatureFlags/Global.plist
-    /// (same write path as Add File). Refuses honestly when
-    /// the file already exists — delete it first, then
-    /// generate again.
     private func generateGlobalPlist() {
         runEditedWrite({ dir in
             FullBackupManifestWriter.generateGlobalPlist(backupDir: dir)
@@ -1775,11 +1524,6 @@ struct FullBackupAddFileSheet: View {
 }
 
 // MARK: - Create folder in the edited backup
-//
-// New Manifest.db directory row, no blob file on disk.
-// The folder is created in the edited copy for real;
-// whether the device accepts it on restore is unverified
-// until a restore is tested.
 
 struct FullBackupCreateFolderSheet: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -1851,10 +1595,6 @@ struct FullBackupCreateFolderSheet: View {
                     Button(wtLang.tr("Cancel")) { dismiss() }
                 }
             }
-            // Same "Ready to restore?" popup as after Save
-            // (hardcoded English, exactly as the user worded
-            // it — not via WTLang). "Later" dismisses only;
-            // "Now" opens the restore confirm sheet.
             .alert("Ready to restore?", isPresented: $showRestorePrompt) {
                 Button("Later", role: .cancel) {}
                 Button("Now") { showRestoreConfirm = true }

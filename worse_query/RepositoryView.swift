@@ -5,9 +5,6 @@ import SwiftUI
 // MARK: - Store
 
 enum RepositoryStore {
-    /// Bundled zip file names (without extension), in the
-    /// order they are listed. The zips sit next to the
-    /// sources in worse_query/ and ship in the app bundle.
     static let zipFileNames = [
         // Converted 3105 patches (bundleID + paths proven from
         // the decoded .3105 packages; see 3105-PATCH_GUIDE.md).
@@ -45,9 +42,6 @@ enum RepositoryStore {
         var id: String { fileName }
     }
 
-    /// Load every bundled package. A zip that fails to load
-    /// is skipped (and logged) — the list never blocks on
-    /// one bad entry.
     static func loadAll() -> [Entry] {
         var entries: [Entry] = []
         for name in zipFileNames {
@@ -66,9 +60,6 @@ enum RepositoryStore {
         return entries
     }
 
-    /// The Deploy History receipt for this package's target
-    /// app, when it was installed before. Matching is by
-    /// bundle ID — the one app a package may touch.
     static func installedReceipt(for entry: Entry) -> DeployReceipt? {
         DeployManager.loadHistory().first { $0.receipt.bundleID == entry.package.bundleID }?.receipt
     }
@@ -195,10 +186,6 @@ struct RepositoryDetailView: View {
     @StateObject private var deployManager = DeployManager()
     @State private var package: LoadedDeployPackage?
     @State private var resolveRequest = UUID()
-    /// Install state: the store import runs off the main
-    /// thread (payload copies for a big zip take a visible
-    /// moment), so the button shows a loading state until
-    /// the package is registered.
     @State private var isInstalling = false
     @State private var installError: String?
     @State private var installDone = false
@@ -316,12 +303,6 @@ struct RepositoryDetailView: View {
                 }
             }
 
-            // Direct deploy in place (unchanged): the Deploy
-            // flow whole — manifest, files, target resolution,
-            // Apply and result — same as importing this zip
-            // in Deploy. The Install button above does not
-            // use this; it registers the package in the store
-            // and takes the user to App Data instead.
             DeployPreviewSection(
                 appDataManager: AppDataManager.shared,
                 package: $package,
@@ -331,20 +312,12 @@ struct RepositoryDetailView: View {
         }
         .navigationTitle(entry.package.name ?? entry.fileName)
         .navigationBarTitleDisplayMode(.inline)
-        // Install pushes App Data on top of this detail page
-        // (same hidden-NavigationLink pattern AppDataView uses
-        // for its Airlift entry): the user lands on the App
-        // Data screen, one ••• tap from the Deploy page whose
-        // My Packages list now holds this package.
         .background(
             NavigationLink(destination: AppDataView(), isActive: $navigateToAppData) {
                 EmptyView()
             }
         )
         .onAppear {
-            // Present the bundled package into the Deploy
-            // preview exactly the way a fresh import lands
-            // there — resolving starts by itself.
             if package == nil {
                 package = entry.package
                 resolveRequest = UUID()
@@ -352,13 +325,6 @@ struct RepositoryDetailView: View {
         }
     }
 
-    /// Install = load the package into the Deploy store and
-    /// take the user to App Data. It applies nothing: the
-    /// package lands in "My Packages" (DeployStoreSection
-    /// reads the same store on appear), and applying happens
-    /// from there through the normal Deploy Method picker.
-    /// A package already in the store (same bundle ID) is
-    /// not copied twice — Install just navigates.
     private func install() {
         guard !isInstalling else { return }
         SoundEffects.playTap()

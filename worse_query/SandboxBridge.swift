@@ -1,38 +1,10 @@
 import Foundation
 import Darwin
 
-/// The App Group this build is actually provisioned with.
-/// It must match `worse_query.entitlements` — changing this string alone
-/// (without creating and provisioning a new App Group in Xcode) breaks
-/// the sandbox escape, so it stays as the original worse_query group.
 let workGestaltAppGroup = "group.cc.forcequit.worse-query"
 
 // MARK: - App Group resolution
 
-/// worse_query returns -1 ("failed to access group") when the app has no
-/// accessible container for the group identifier it is given. Which groups
-/// the running app can access is decided by the entitlements it was
-/// *signed* with — sideload signers routinely rewrite bundle ids (e.g.
-/// appending the team id) and rewrite or strip app groups entirely.
-///
-/// So the resolver does not guess blindly. It reads the groups in this
-/// order:
-///   1. The RUNNING process's own signed entitlements (csops,
-///      via TaskEntitlements.c) — the authoritative source.
-///      This is the only source that exists when there is no
-///      provisioning profile at all, e.g. under LiveContainer, where
-///      the guest app runs inside the host process with the host's
-///      entitlements.
-///   2. The app's embedded provisioning profile, whose Entitlements
-///      section lists the application-groups the signed app has.
-///   3. The configured value, signer-style derivations from the
-///      (rewritten) bundle id, and the well-known defaults.
-///
-/// The escape itself does not care which group it uses — any group
-/// whose container the kernel will grant an extension for works as
-/// the vehicle — so every worse_query call tries the candidates in
-/// order until one returns a handle (multi-group fallback), instead
-/// of betting everything on a single group.
 enum AppGroupResolver {
     private static let defaultsKey = "worktweaks.appGroupID"
 
@@ -48,12 +20,6 @@ enum AppGroupResolver {
 
     // MARK: Live task entitlements
 
-    /// The application-groups the RUNNING process is actually entitled
-    /// to, read from the kernel (csops, see TaskEntitlements.c).
-    /// Unlike the profile below, this needs no
-    /// embedded.mobileprovision — it is what the kernel really
-    /// granted this process, whatever signer or host (SideStore,
-    /// AltStore, LiveContainer) put it there.
     static func taskAppGroups() -> [String] {
         guard let data = wtTaskEntitlements() else {
             print("[AppGroup] csops: no entitlements blob (errno \(wtTaskEntitlementsErrno()))")
@@ -90,10 +56,6 @@ enum AppGroupResolver {
 
     // MARK: Candidates
 
-    /// Group names signers commonly derive when they uniquify an app with
-    /// a free team id: the bundle id gains a suffix (seen in the wild:
-    /// cc.forcequit.worse-query.NGTRRNDQDU) and groups are rewritten the
-    /// same way. Generate those shapes so they get probed too.
     static func derivedCandidates() -> [String] {
         guard let bundleID = Bundle.main.bundleIdentifier else { return [] }
         var out: [String] = ["group." + bundleID]
@@ -132,9 +94,6 @@ enum AppGroupResolver {
         return configuredGroup
     }
 
-    /// Full diagnostics, once per launch — so the Log always shows
-    /// what the kernel really granted this process, without having
-    /// to open Sandbox → App Group first.
     private static var diagnosticsLogged = false
     static func logDiagnosticsOnce() {
         guard !diagnosticsLogged else { return }
@@ -175,10 +134,6 @@ enum AppGroupResolver {
     }
 }
 
-/// Multi-group fallback: try each candidate App Group in turn until
-/// one returns a handle. A failed attempt returns a negative code and
-/// consumes nothing, so retrying with the next group is safe — the
-/// only handle ever returned (and ever released) is a positive one.
 func consumeExtension(_ path: String, create: Bool = false) -> Int64 {
     let useAltFlags = path.contains("/var/mobile/Containers/Shared/AppGroup") &&
         ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26
@@ -210,9 +165,6 @@ func consumeExtension(_ path: String, create: Bool = false) -> Int64 {
     return lastFailure
 }
 
-/// The gestalt-directory grant (mond's grant_mg), with the same
-/// multi-group fallback. The alt_flags value matches the original
-/// mond port: true on iOS 26, false otherwise.
 func consumeGestaltExtension() -> Int64 {
     let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     var lastFailure: Int64 = -1
@@ -239,18 +191,6 @@ func releaseExtension(_ handle: Int64) {
 
 // MARK: - Path Leak
 
-/// Canonical spelling of a pathleak scan target.
-///
-/// pathleak (pathleak.m, fork code) matches fsgetpath results
-/// against the handed path by literal prefix, and fsgetpath
-/// returns canonical paths: on iOS the data volume mounts at
-/// /private/var and /var is a symlink to it, so fsgetpath never
-/// returns a path starting with /var/. A scan target spelled
-/// /var/... therefore matches nothing (the App Data container
-/// scan ran the full inode range and found 0 containers this
-/// way). Resolve the target at our call boundary instead —
-/// realpath() first, the /var -> /private spelling rewrite as
-/// the fallback for targets that cannot be resolved.
 func canonicalScanPath(_ path: String) -> String {
     var buf = [CChar](repeating: 0, count: Int(PATH_MAX))
     if realpath(path, &buf) != nil {
@@ -288,11 +228,6 @@ func leakPaths(_ filter: String) {
 
     print("This is gonna take a while...")
 
-    // Run the enumeration on a background queue so the UI stays responsive.
-    // The baseline inode is passed in full on purpose: pathleak scans inode
-    // numbers up to that baseline (values in the tens of millions are normal — a
-    // temp file inode on a real device was 14,911,791), so capping it to a
-    // small number would make the scan find almost nothing.
     let baseline = baselineInode
     DispatchQueue.global(qos: .userInitiated).async {
         let paths = pathleak(scanFilter, baseline) ?? []

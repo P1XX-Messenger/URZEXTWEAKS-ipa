@@ -6790,10 +6790,6 @@ extension WTStrings {
 }
 
 // MARK: - New feature strings for the 9 existing languages
-//
-// Merge each dict into its existing table, e.g.:
-//   "id": id.merging(newStringsID) { _, new in new },
-// See thermal-di-build/PATCHES-B.md for the exact patch.
 
 extension WTStrings {
     // New strings for id — 38 keys (42 new minus already-present keys)

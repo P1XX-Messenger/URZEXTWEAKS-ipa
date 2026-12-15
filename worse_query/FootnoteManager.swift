@@ -3,27 +3,6 @@ import Combine
 import Darwin
 
 // MARK: - Lock Screen Footnote
-//
-// The Lock Screen footnote is an official Apple
-// device-management setting (domain
-// com.apple.shareddeviceconfiguration): the string key
-// "LockScreenFootnote" in SharedDeviceConfiguration.plist,
-// which SpringBoard shows in small text at the bottom of the
-// Lock Screen. It is NOT a MobileGestalt key.
-//
-// Access follows the app's fork pattern: a sandbox extension
-// is consumed on the Library/ConfigurationProfiles DIRECTORY
-// (never on the file itself) through the same consumeExtension
-// wrapper every other feature uses, the work happens under
-// that one grant, and the grant is released afterwards.
-//
-// Fail-safe, like the rest of the app: if the grant or the
-// read fails, the feature reports an honest blocked state
-// with the real result code and writes NOTHING. If the plist
-// does not exist yet but the directory grant works, Apply
-// creates it. Writes are read-modify-write (every other key
-// is preserved) and happen IN PLACE on the same inode —
-// FileHandle truncate + write, never an atomic replacement.
 
 final class FootnoteManager: ObservableObject {
     static let directoryPath = "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles"

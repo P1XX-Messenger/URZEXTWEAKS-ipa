@@ -4,98 +4,10 @@ import SQLite3
 import WorkTweaksBackupFFI
 
 // MARK: - iOS 18 icon pack — WebClip engine (partial restore)
-//
-// Mechanism VERIFIED from Cowabunga Lite source (leminlimez,
 // GPL-3.0) — see ~/workspace/thermal-di-build-2/WEBCLIP-RESEARCH.md
-// for the full verification report with source lines. Summary:
-//
-//   Domain: HomeDomain.
-//   Path: Library/WebClips/<folder>.webclip
-//   Folder name: "Cowabunga_<bundleID>,<displayName>.webclip"
-//     — the comma is load-bearing (Cowabunga's homeScreenApps.c
-//     splits on it to recover bundle ID + name; the Cowabunga_
-//     prefix is how already-themed apps are detected).
-//   Each .webclip folder holds EXACTLY 2 files:
-//     Info.plist — 15 keys verbatim (see infoPlistData below;
-//       NO URL key; targeting is via ApplicationBundleIdentifier)
-//     icon.png — PNG written verbatim, no resize.
-//   Title is the label under the icon; "" hides it ("Hide
-//     Display Names", ThemingManager.swift:313, 324).
-//   IsAppClip is a per-call parameter ("As App Clips" toggle,
-//     ThemingManager.swift:232-234).
-//
-// Packaging — NOT Cowabunga's: Cowabunga builds a legacy
-// Manifest.mbdb backup (CreateBackup.sh) and restores with
-// idevicebackup2 --system --skip-apps. WorkTweaks' own engine
-// uses Manifest.db + two-character subfolders (the round-1
-// minimal-backup pattern in ThermalDynamicIsland.swift).
-// This file preserves the domain/path/plist/icon SHAPE and
-// reuses the round-1 backup format, transport gate, restore
-// flags and runner pattern — it does not build a second
-// restore path. The one unavoidable duplication: round-1's
-// MinimalBackupBuilder / PartialRestoreRunner are hard-wired
-// to ONE file, and a WebClip apply is 2 files per app x N
-// apps, so the builder and runner below are generalised
-// copies of that code (same dir shape, same plist field
-// sets, same MBFile writer, same flags, same transport).
-// A future refactor can generalise MinimalBackupBuilder to
-// N targets and delete the copy; until then the two must
-// be kept in step.
-//
-// Fix round 8, item 3 — WorkSlop reconciliation
-// (WorkSlop-Mobile-New, WorkSlop/IOS18Icons.swift +
-// PayloadBuilder.swift / PayloadSpec.swift, checked
-// 2026-12-10). WorkSlop's WebClip Info.plist keys are
-// IDENTICAL to Cowabunga Lite's 15 keys (verified
-// key-by-key), so the Cowabunga payload above stands.
-// What WorkSlop added, and is ported here:
-//   - display-name sanitising in folderName ("," and "/"
-//     → space): a comma in the name would break the
-//     bundleID,name split, a slash would break the path.
-//   - dedupe by bundle ID in filesForApps (later wins):
-//     the same app selected twice must not restore two
-//     webclips targeting one bundle ID.
-// What is deliberately NOT taken from WorkSlop:
-//   - folder prefix stays "Cowabunga_" (WorkSlop uses
-//     "WorkSlop_"); the prefix is how already-themed apps
-//     are detected, and the Cowabunga one is established.
-//   - icons stay the 1024×1024 Beta-pack assets
-//     (catwithabaloon); WorkSlop's catalog is 60×60 PNGs
-//     (2.0 pack) with no per-app mapping at that size.
-//   - a missing icon still fails the whole build naming
-//     the asset (WorkSlop stages the Info.plist anyway
-//     and only warns) — a half-themed pack is worse than
-//     an honest failure.
-//   - transport is the Swift transport (item 1), not
-//     WorkSlop's mbdb synthesizer: WorkTweaks keeps its
-//     Manifest.db + <aa>/<fileID> backup format, and the
-//     transport's resolver bridges the two layouts.
-//
-// REMOVAL IS NOT BUILT. Cowabunga's eraseAppliedTheme()
-// deletes the staging folders and re-restores, but whether
-// the restore actually removes the on-device folders is
-// NOT stated in source (research §9.4). No remove button
-// ships here; do not add one by guessing at deletion
-// behaviour. See BUILD-NOTES-WEBCLIP.md.
-//
-// BLOCKED — device test required before shipping:
-// Cowabunga Lite is an iOS 15+ era tool; nothing in source
-// speaks to iOS 26/27. Whether SpringBoard on iOS 26/27
-// honours IconIsScreenShotBased:false + icon.png for a
-// bundle-identifier webclip, whether the WebClip appears
-// immediately after the restore (no respring/reboot step
-// exists in Cowabunga's apply path), and whether a partial
-// restore on iOS 27 triggers the recovery security wipe
-// are all open device-test questions. Test phone only.
-// Nugget's README warns: "DO NOT USE THIS ON iOS 27! It
-// will most likely result in data loss. Apple has patched
-// the partial restore method that Nugget uses."
 
 // MARK: - WebClip payload
 
-/// The WebClip payload shape, verified from Cowabunga Lite.
-/// No backup building or restoring here — only the folder
-/// name, the 15-key Info.plist, and the icon bytes.
 enum WebClipIconPack {
 
     /// Backup domain for every WebClip file.
@@ -104,18 +16,6 @@ enum WebClipIconPack {
     /// Parent folder of every .webclip folder.
     static let webClipsPath = "Library/WebClips"
 
-    /// "Cowabunga_<bundleID>,<displayName>.webclip"
-    /// (ThemingManager.swift:131). displayName is the app's
-    /// current Home Screen name — WorkTweaks uses the English
-    /// label from IconPackAssets (see that file's header:
-    /// the app cannot read the device's localized Home
-    /// Screen names, and the bundle ID is what targets the
-    /// app, so the English name part is safe).
-    /// The display name is sanitised (WorkSlop rule, fix
-    /// round 8 item 3): "," and "/" become a space — a
-    /// comma in the name would break the bundleID,name
-    /// split the folder name relies on, and a slash would
-    /// break the path.
     static func folderName(for app: IconPackApp) -> String {
         let safeName = app.displayName
             .replacingOccurrences(of: ",", with: " ")
@@ -138,19 +38,6 @@ enum WebClipIconPack {
         "\(folderRelativePath(for: app))/icon.png"
     }
 
-    /// The 15-key Info.plist, VERBATIM from Cowabunga Lite
-    /// makeInfoPlist (ThemingManager.swift:38-56; identical
-    /// in WINThemingManager.swift:36-54). Serialised as XML,
-    /// like Cowabunga's PropertyListSerialization default
-    /// (see the worked example in WEBCLIP-RESEARCH.md §8).
-    ///   - NO URL key: a normal Safari webclip carries one;
-    ///     Cowabunga's does not. Targeting is entirely by
-    ///     ApplicationBundleIdentifier.
-    ///   - Title is the label under the icon: the app's
-    ///     display name, or "" when hideDisplayNames is on.
-    ///   - IsAppClip is the "As App Clips" toggle.
-    ///   - Every other key is a hard-coded constant, the
-    ///     same value for every app.
     static func infoPlistData(for app: IconPackApp, hideDisplayNames: Bool, asAppClips: Bool) -> Data? {
         let dict: [String: Any] = [
             "ApplicationBundleIdentifier": app.bundleID,
@@ -172,17 +59,6 @@ enum WebClipIconPack {
         return try? PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
     }
 
-    /// icon.png bytes for the app, from its bundled imageset.
-    /// NOTE — re-encoded, not byte-identical: an asset catalog
-    /// does not expose raw file bytes at runtime, so the icon
-    /// is decoded (UIImage) and re-encoded as PNG (pngData()).
-    /// Pixels and dimensions are preserved (lossless PNG,
-    /// 1024x1024, no resize — Cowabunga likewise never
-    /// resizes; SpringBoard scales at display time). This is
-    /// the only honest way to ship the icon from an imageset;
-    /// byte-verbatim staging would need the PNGs as bundle
-    /// resources instead. Returns nil when the imageset is
-    /// missing — the builder then fails honestly, naming it.
     static func iconPNGData(for app: IconPackApp) -> Data? {
         guard let image = UIImage(named: app.imagesetName) else { return nil }
         return image.pngData()
@@ -206,13 +82,6 @@ enum WebClipBackupBuilder {
         let groupID: FullBackupTemplateID
     }
 
-    /// The files for the selected apps, in apply order:
-    /// Info.plist then icon.png per app. Fails honestly
-    /// when an icon asset is missing or a plist cannot be
-    /// encoded — nothing is written in that case.
-    /// Apps are deduped by bundle ID (WorkSlop rule, fix
-    /// round 8 item 3): the same app selected twice restores
-    /// ONE webclip, with the later selection winning.
     static func filesForApps(_ apps: [IconPackApp], hideDisplayNames: Bool, asAppClips: Bool) -> Result<[BackupFile], BuildError> {
         var deduped: [IconPackApp] = []
         for app in apps {
@@ -236,13 +105,6 @@ enum WebClipBackupBuilder {
         return .success(files)
     }
 
-    /// Build (or rebuild) the minimal backup for the
-    /// selected apps. Any previous dir for this UDID is
-    /// removed first — the backup is rebuilt fresh on every
-    /// run, so a stale blob can never be restored by accident.
-    /// The dir is shared with round-1 (MinimalBackupBuilder
-    /// root/editedDir) so the Rust restore finds it in the
-    /// same <UDID>-edited shape.
     static func build(apps: [IconPackApp], hideDisplayNames: Bool, asAppClips: Bool, udid: String) -> Result<URL, BuildError> {
         switch filesForApps(apps, hideDisplayNames: hideDisplayNames, asAppClips: asAppClips) {
         case .failure(let error): return .failure(error)
@@ -263,9 +125,6 @@ enum WebClipBackupBuilder {
         } catch {
             return .failure(.message("Could not create the partial-restore folder (\(error.localizedDescription))."))
         }
-        // Info.plist — same field set rust-core's
-        // build_info_plist writes (backup.rs), minus the
-        // lockdown values Swift cannot read (same as round-1).
         let info: [String: Any] = [
             "DeviceName": UIDevice.current.name,
             "ProductType": machineName(),
@@ -273,18 +132,11 @@ enum WebClipBackupBuilder {
             "TargetIdentifier": udid,
             "UniqueIdentifier": udid,
         ]
-        // Manifest.plist — same three keys as the fixture
-        // backup (IsEncrypted false, Version "10.0",
-        // WasPasscodeSet false).
         let manifest: [String: Any] = [
             "IsEncrypted": false,
             "Version": "10.0",
             "WasPasscodeSet": false,
         ]
-        // Status.plist — SnapshotState "finished" is the
-        // gate every restore check reads; IsFullBackup
-        // false (this is a partial backup, not a full
-        // backup — it must never be mistaken for one).
         let status: [String: Any] = [
             "SnapshotState": "finished",
             "IsFullBackup": false,
@@ -322,13 +174,6 @@ enum WebClipBackupBuilder {
         return .success(dir)
     }
 
-    /// Create Manifest.db with the Files table: one file row
-    /// (flags 1) per file, plus directory rows (flags 2) for
-    /// the domain root and every parent component of every
-    /// file's relative path (deduplicated). Same row shapes
-    /// as round-1 (directory Mode 0o40755 / Size 0; file
-    /// Mode 33188 / ProtectionClass 4; int-epoch timestamps;
-    /// MBFile archive via FullBackupManifestWriter.archiveMBFile).
     private static func writeManifestDB(dir: URL, files: [BackupFile]) -> Result<Void, BuildError> {
         let dbPath = dir.appendingPathComponent("Manifest.db").path
         var handle: OpaquePointer?
@@ -350,10 +195,6 @@ enum WebClipBackupBuilder {
         }
         let unixNow = Int(Date().timeIntervalSince1970)
         var inode: Int64 = 0
-        // Directory rows: domain root ("") plus every parent
-        // component of every file, deduplicated, in first-seen
-        // order (e.g. "Library", "Library/WebClips",
-        // "Library/WebClips/Cowabunga_...webclip").
         var parentPaths: [String] = [""]
         for file in files {
             let components = file.relativePath.split(separator: "/").dropLast().map(String.init)
@@ -438,21 +279,7 @@ enum WebClipBackupBuilder {
 
 // MARK: - WebClip partial restore runner
 
-/// Runs one WebClip apply off the main thread: transport
-/// gate, build the multi-file minimal backup, sanity-check
-/// it reads back, push it over the pure-Swift transport
-/// (WTPartialRestoreTransport, fix round 8 item 1 —
 /// ported from WorkSlop; same restore flags as the
-/// round-1 FFI path: SystemFiles true / ShouldReboot
-/// false / DontCopy true / PreserveSettings true /
-/// RemoveItemsNotRestored false), keep the app alive.
-/// Blocks; call off the main thread. `udid` comes from
-/// the caller (resolved on the main thread via
-/// PartialRestoreUDID.resolve() — this function runs on
-/// a background thread and must not touch @MainActor
-/// FullBackupManager). The device does NOT reboot at the
-/// end — the caller tells the user to restart manually
-/// (same as round-1).
 enum WebClipRestoreRunner {
 
     enum RunError: Error {
@@ -469,10 +296,6 @@ enum WebClipRestoreRunner {
         progress: @escaping (UInt64, UInt64, UInt32, String) -> Void,
         log: @escaping (String) -> Void
     ) -> Result<String, RunError> {
-        // Transport first — same gate as every other
-        // Airlift feature (TransportGate.check()).
-        // PairingStore / VPNTunnelStatus are plain enums,
-        // so this check is safe off the main thread.
         let transport = TransportGate.check()
         guard transport.isReady else {
             return .failure(.message("Pairing file and VPN tunnel are required before a restore. Go to Sandbox → Utilities → Get Pairing File and connect your VPN app."))
@@ -488,9 +311,6 @@ enum WebClipRestoreRunner {
             case .message(let message): return .failure(.message(message))
             }
         }
-        // Sanity: the minimal backup must read back as a
-        // device-shaped manifest with EVERY expected file
-        // row before any transport call runs.
         do {
             let entries = try FullBackupManifestReader.listFiles(backupDir: backupDir)
             for app in apps {
@@ -504,10 +324,6 @@ enum WebClipRestoreRunner {
         } catch {
             return .failure(.message("The minimal backup's Manifest.db could not be read (\(error)) — refusing to restore."))
         }
-        // KeepAlive is @MainActor but this runner blocks on a
-        // background thread: create + start it on the main
-        // queue. The call site runs this off the main thread
-        // (DispatchQueue.global), so main.sync cannot deadlock.
         let keepAlive: KeepAlive = DispatchQueue.main.sync {
             MainActor.assumeIsolated {
                 let keepAlive = KeepAlive()
@@ -528,22 +344,6 @@ enum WebClipRestoreRunner {
                 UIApplication.shared.endBackgroundTask(backgroundTask)
             }
         }
-        // Fix round 8, item 1: the restore itself now runs on
-        // the pure-Swift WorkSlop-ported transport
-        // (WTPartialRestoreTransport), not the Rust
-        // al_restore_start path. Same flags as the round-1
-        // FFI path (SystemFiles true / ShouldReboot false /
-        // DontCopy true / PreserveSettings true /
-        // RemoveItemsNotRestored false — now sent by
-        // WTBackup2Client.runPartialRestore). The Swift
-        // transport loads the pairing file itself, dials the
-        // lockdown service over the tunnel (10.7.0.1 first,
-        // 127.0.0.1 fallback), serves the backup's files on
-        // demand, and requires the device to confirm
-        // (DLMessageProcessMessage ErrorCode 0) AND at least
-        // one file served — otherwise it fails honestly.
-        // The runner is synchronous, so the async transport
-        // is bridged with a semaphore (10-minute backstop).
         let fileCount: Int = {
             (try? FullBackupManifestReader.listFiles(backupDir: backupDir).count) ?? (apps.count * 2)
         }()
@@ -567,13 +367,6 @@ enum WebClipRestoreRunner {
         guard served > 0 else {
             return .failure(.message("The device confirmed the restore but requested no files — the icon pack was not applied."))
         }
-        // Post-restore state check: a fresh lockdown +
-        // mobilebackup2 connection asks the device whether
-        // it is still restoring. A transport error here only
-        // means the re-check could not run (the in-exchange
-        // confirmation already happened), so it is logged,
-        // not failed on. A device state of "still restoring"
-        // IS failed on — the restore is not confirmed.
         switch WTTransportSync.verifyRestore() {
         case .success(let confirmed):
             guard confirmed else {

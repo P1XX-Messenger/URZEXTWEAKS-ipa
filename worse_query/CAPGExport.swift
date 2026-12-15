@@ -4,54 +4,6 @@ import Foundation
 import UIKit
 
 // MARK: - CA Playground editor: export to PosterBoard
-//
-// Turns a CAPGProject into a PosterBoard wallpaper descriptor
-// (the same folder layout PosterBoardMaker builds for photos and
-// videos) and hands it to PosterBoardManager.installBuiltDescriptor
-// — the same grant / copy / verify / receipt path as a .tendies
-// import.
-//
-// Descriptor layout (mirrors PosterBoardMaker.buildDescriptor):
-// versions/1/contents/<id>.Custom-<screenClass>.wallpaper/
-//   <id>.Custom_Background-<screenClass>.ca/
-//     main.caml, index.xml, assetManifest.caml, assets/
-//   <id>.Custom_Floating-<screenClass>.ca/  (blank, from template)
-//   Wallpaper.plist
-// com.apple.posterkit.provider.descriptor.identifier, role,
-// providerInfo.plist, contents userInfo.
-//
-// CAML mapping (layer model -> Core Animation Markup Language):
-//   - Basic  -> CALayer (backgroundColor / border / cornerRadius)
-//   - Text   -> CATextLayer (string / fontSize / foregroundColor /
-//               alignmentMode)
-//   - Image  -> CALayer with <contents type="CGImage" src="..."/>
-//   - Video  -> CALayer + CAKeyframeAnimation on "contents" with
-//               sampled JPEG frames (same 12 s / 30 fps limits as
-//               the photo/video maker)
-//   - Emitter -> CAEmitterLayer + CAEmitterCell (snow / rain /
-//               sparkles presets)
-//   - Replicator -> the source layer emitted N times with offsets
-//   - Liquid Glass -> translucent white CALayer (live refraction
-//               is NOT in v1: PosterBoard has no documented CAML
-//               refraction filter, so the glass is a frosted tile)
-//   - Transform (Gyro) -> CATransformLayer holding its children
-//   - Animation -> CABasicAnimation (opacity, position.x/y,
-//               transform.rotation.z, transform.scale)
-//   - States -> the root LKState block ships with empty elements,
-//               exactly like the proven maker: per-state overrides
-//               are modelled and previewed in the editor but NOT
-//               serialized yet (LKState element syntax is
-//               unverified against a real CAPlayground .tendies).
-//
-// Baked layers: gradients and rotated layers are rendered to a
-// JPEG asset with a real CALayer tree (CAML has no verified
-// gradient-colors or static-rotation syntax), then referenced as
-// plain CALayer contents — so what you see in the preview is
-// what lands on the device.
-//
-// NOT serialized in v1 (preview only, stored in the model):
-// blend modes and per-layer blur filters — same reason, no
-// verified CAML syntax. Both are listed as remaining work.
 
 enum CAPGExportError: LocalizedError {
     case noLayers
@@ -208,13 +160,6 @@ enum CAPGExport {
 
     // MARK: Baking (gradients + rotated layers -> JPEG asset)
 
-    /// A layer is baked when CAML cannot express it directly:
-    /// gradients (no verified CAML colors syntax) and any rotated
-    /// layer (no verified static-transform syntax). A replicator
-    /// with a rotation step is baked as one image too. Video and
-    /// emitter layers are never baked: a rotated video would bake
-    /// to an empty tile, and rotating a full-canvas emitter is
-    /// meaningless — their rotation is ignored at export (logged).
     static func needsBaking(_ layer: CAPGLayer) -> Bool {
         if layer.kind == .gradient { return true }
         if layer.kind == .replicator && layer.rotationStep != 0 { return true }
@@ -235,9 +180,6 @@ enum CAPGExport {
         return out
     }
 
-    /// Renders a layer (with its children) through a real CALayer
-    /// tree into a JPEG, at 2x. The returned size is the rotated
-    /// bounding box when the layer is rotated.
     static func bake(layer: CAPGLayer) -> (data: Data, size: CGSize)? {
         let w = CGFloat(layer.width)
         let h = CGFloat(layer.height)
@@ -269,10 +211,6 @@ enum CAPGExport {
         return (data, size)
     }
 
-    /// The real CALayer tree for a model layer — shared by the
-    /// bake path and (in the editor) the video first-frame render.
-    /// Positions are canvas coordinates; children are placed
-    /// relative to their parent's center.
     static func makeCALayer(_ layer: CAPGLayer) -> CALayer {
         let w = CGFloat(layer.width)
         let h = CGFloat(layer.height)
@@ -560,9 +498,6 @@ enum CAPGExport {
         let opacity = fmt(layer.opacity)
         let hidden = layer.hidden ? "1" : "0"
 
-        // Baked layers (gradient / rotated) ship as one JPEG.
-        // A rotation animation is dropped here: the static
-        // rotation is already baked into the image.
         if let file = assets[layer.id], needsBaking(layer) {
             let size = bakedSizes[layer.id] ?? CGSize(width: layer.width, height: layer.height)
             let animations = layer.animation?.keyPath == .rotation ? "" : camlAnimations(layer, depth: depth + 1)
@@ -603,9 +538,6 @@ enum CAPGExport {
             """
         case .video:
             guard let video = videoFrames[layer.id] else {
-                // No frames sampled (e.g. the video was removed):
-                // fall back to a still first frame if one was
-                // written, otherwise an empty tile.
                 let contents = assets[layer.id].map { "\(pad)<contents type=\"CGImage\" src=\"assets/\($0)\"/>\n" } ?? ""
                 return """
                 \(pad)<CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 \(fmt(layer.width)) \(fmt(layer.height))" contentsFormat="RGBA8" cornerCurve="circular" hidden="\(hidden)" name="\(name)" opacity="\(opacity)" position="\(fmt(layer.x)) \(fmt(layer.y))">
@@ -706,9 +638,6 @@ enum CAPGExport {
         """
     }
 
-    /// One <animation .../> element (no wrapping <animations>),
-    /// so the video case can share its block with the contents
-    /// keyframe animation.
     private static func camlAnimationElement(_ layer: CAPGLayer, depth: Int) -> String {
         guard let animation = layer.animation else { return "" }
         let pad = String(repeating: " ", count: depth)

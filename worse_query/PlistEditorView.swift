@@ -1,13 +1,6 @@
 import SwiftUI
 
 // MARK: - Property list editor (view)
-//
-// Key/type/value table of the plist's top level. Tapping an
-// editable scalar opens the edit sheet (type-validated);
-// containers and Data are shown read-only. Add Row and
-// Delete complete the table editing; Save rebuilds the plist
-// and writes it back in place after a pristine backup (see
-// PlistEditor.swift).
 
 struct PlistEditorView: View {
     @EnvironmentObject private var wtLang: WTLangStore

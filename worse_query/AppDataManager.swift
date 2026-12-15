@@ -2,30 +2,6 @@ import Foundation
 import Combine
 
 // MARK: - App Data (container browser / editor)
-//
-// Browse and edit the files inside app data containers under
-// /var/mobile/Containers/Data/Application, using ONLY the
-// Gestalt-Tweak fork's machinery, as restored in
-// ContainerSupport.swift:
-//
-//  - The container list comes from the fork's pathleak scan
-//    (wtPathleakChildren). A grant on the container root itself
-//    is refused by the kernel with -6, so — exactly like the
-//    fork — this file never attempts one to enumerate.
-//  - A container's app is identified the fork's way
-//    (wtContainerIdentifier): grant the container directory,
-//    read the com.apple.containermanager.identifier xattr,
-//    release.
-//  - Browsing holds ONE grant on the opened container (the
-//    fork's consumeExtension argument pattern, via
-//    SandboxBridge) and works under it with FileManager; the
-//    grant is released when the container is left.
-//  - Edits are written in place (truncate + write through a
-//    FileHandle) — never atomic replacement, the same lesson
-//    the MobileGestalt writer learned.
-//
-// Every step logs with an [AppData] prefix so a device test
-// explains itself in the Log tab.
 
 struct AppContainer: Identifiable {
     /// Full path of the container directory (unique).
@@ -59,14 +35,6 @@ final class AppDataManager: ObservableObject {
         case normal, airlift
     }
 
-    /// The one session-wide instance. The scan takes about a
-    /// minute, so its result is cached for the whole app
-    /// session: this shared manager outlives any single App
-    /// Data page, and navigating away and back never rescans.
-    /// The cache lives in memory only — a relaunch starts
-    /// fresh — and it is invalidated when a Deploy or a Deploy
-    /// Restore changes container contents (see
-    /// invalidateScanCache), besides the manual Rescan button.
     static let shared = AppDataManager()
 
     @Published var containers: [AppContainer] = []
@@ -75,20 +43,9 @@ final class AppDataManager: ObservableObject {
     @Published var scanPhase = ""
     @Published var scanSummary: String?
 
-    /// The scan method the App Data page is showing. Defaults
-    /// to Normal where the escape works, otherwise Airlift
-    /// where the tunnel works (iOS 17/18); on 27.3 beta 2+
-    /// neither works and both methods show their honest
-    /// "not available" reason.
     @Published var scanMethod: ScanMethod = SupportInfo.normalDeployAvailable ? .normal : .airlift
     /// A Via-Airlift resolve in flight.
     @Published var isResolvingAirlift = false
-    /// The last Via-Airlift resolve result (success clears it;
-    /// failures explain themselves). Shown under the Resolve
-    /// button, never as a popup. The message is a WTLang key —
-    /// `airliftResolveMessageArg` holds its %@ argument, if any,
-    /// so the view can translate it (the manager has no lang
-    /// store of its own).
     @Published var airliftResolveMessage: String?
     @Published var airliftResolveMessageArg: String?
     /// Bundle IDs resolved over Airlift this session — their
@@ -103,10 +60,6 @@ final class AppDataManager: ObservableObject {
         }
     }
 
-    /// Marks the cached scan stale after container contents
-    /// changed (a Deploy or Deploy Restore wrote files), so
-    /// the next scanIfNeeded() — e.g. returning to the App
-    /// Data page — rescans instead of trusting the old list.
     func invalidateScanCache() {
         guard didScan else { return }
         didScan = false
@@ -163,11 +116,6 @@ final class AppDataManager: ObservableObject {
 
             let totalElapsed = Date().timeIntervalSince(started)
             DispatchQueue.main.async {
-                // Airlift-resolved containers survive a Normal
-                // rescan: the pathleak scan cannot identify them
-                // on 17/18 (no identifier xattr without a grant),
-                // so they would vanish from the list otherwise.
-                // Same path wins over the Airlift entry.
                 var merged = result
                 for existing in self.containers where self.airliftResolvedIDs.contains(existing.bundleID) {
                     if !merged.contains(where: { $0.path == existing.path }) {
@@ -246,9 +194,6 @@ final class AppDataManager: ObservableObject {
         }
     }
 
-    /// Top-level entry count under one short grant, the fork's
-    /// leakPaths pattern (grant → use → release). Nil when the
-    /// grant is refused or the listing fails.
     private static func topLevelCount(atPath path: String) -> Int? {
         let handle = consumeExtension(path)
         guard handle > 0 else { return nil }
@@ -289,9 +234,6 @@ final class AppDataManager: ObservableObject {
 
     // MARK: File operations (all under the browsing grant)
 
-    /// Directory listing: folders first, then files, each
-    /// sorted by name. Hidden files are included — app data
-    /// containers keep real content in dotfiles.
     func listDirectory(_ path: String) -> [AppDataEntry] {
         let files = FileManager.default
         guard let names = try? files.contentsOfDirectory(atPath: path) else {
@@ -337,10 +279,6 @@ final class AppDataManager: ObservableObject {
         return data
     }
 
-    /// Save text to a file, writing in place (truncate + write
-    /// through a FileHandle, no atomic replacement). With
-    /// `isNew` the file is created first — creation happens
-    /// under the same browsing grant.
     func saveText(path: String, text: String, isNew: Bool) -> Bool {
         let data = Data(text.utf8)
         if isNew {
@@ -370,11 +308,6 @@ final class AppDataManager: ObservableObject {
 
     // MARK: Hex editor support
 
-    /// The hex editor's backup store: AppDataBackups/ inside
-    /// our own App Group container. Nil when the group container
-    /// does not resolve — byte edits then refuse to save,
-    /// because editing another app's binary data without a
-    /// backup is not offered.
     private func hexBackupStoreURL() -> URL? {
         guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroupResolver.resolvedGroup) else {
             print("[AppData] App Group container unavailable — no hex backup store.")
@@ -383,9 +316,6 @@ final class AppDataManager: ObservableObject {
         return groupURL.appendingPathComponent("AppDataBackups", isDirectory: true)
     }
 
-    /// Index of hex backups (index.json in the store):
-    /// source file path -> backup file name. One pristine
-    /// backup per file, taken before its first byte edit.
     private func loadHexBackupIndex() -> [String: String] {
         guard let store = hexBackupStoreURL(),
               let data = try? Data(contentsOf: store.appendingPathComponent("index.json")),
@@ -410,10 +340,6 @@ final class AppDataManager: ObservableObject {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    /// Ensure a pristine backup of the file exists in
-    /// AppDataBackups/ before its first byte edit. Returns
-    /// false — and the caller must refuse to save — when the
-    /// backup cannot be written.
     func makeHexBackupIfNeeded(path: String) -> Bool {
         if hexBackupURL(forSourcePath: path) != nil {
             return true
@@ -443,11 +369,6 @@ final class AppDataManager: ObservableObject {
         return true
     }
 
-    /// Write edited bytes in place (truncate + write through a
-    /// FileHandle, no atomic replacement), then verify by
-    /// re-reading and comparing against the edited bytes.
-    /// The hex editor is length-preserving, so the data passed
-    /// here always has the file's original length.
     func saveHexData(path: String, data: Data) -> Bool {
         guard let handle = FileHandle(forWritingAtPath: path) else {
             print("[AppData] hex save failed, open for writing: \(path)")

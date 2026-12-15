@@ -5,9 +5,6 @@ import SwiftUI
 struct WelcomeView: View {
     @EnvironmentObject private var wtLang: WTLangStore
 
-    /// Called when the user taps "Get Started" — the parent
-    /// marks the welcome as seen and moves on to the support
-    /// check.
     var onStart: () -> Void
 
     @State private var page = 0
@@ -33,16 +30,10 @@ struct WelcomeView: View {
                 CreditsPage(onShowFullLicense: { showLicense = true }, isActive: page == 3)
                     .tag(3)
             }
-            // The system page dots are off: the floating
-            // control below draws its own four dots, so the
-            // dots and the pill move as one unit with no bar.
             .tabViewStyle(.page(indexDisplayMode: .never))
             // The slide between pages is the animation the user
             // asked for: one smooth ease per page, swipe or tap.
             .animation(.easeInOut(duration: 0.35), value: page)
-            // Room at the top for the corner mascots below:
-            // without it the top pair would sit on the hero
-            // icon and the page titles.
             .padding(.top, 40)
 
             if mascotsEnabled {
@@ -87,11 +78,6 @@ struct WelcomeView: View {
 
     // MARK: Floating controls — no bar, no background
 
-    /// The only navigation: four dots plus one pill button,
-    /// floating over the page content with transparent
-    /// surroundings. No material, no solid color, no panel —
-    /// nothing behind the button can cover content, because
-    /// there is nothing behind it at all.
     private var floatingControls: some View {
         VStack(spacing: 12) {
             HStack(spacing: 7) {
@@ -158,13 +144,6 @@ private struct IntroDropIn: ViewModifier {
 }
 
 // MARK: - Page 1: Developer
-//
-// Leading-aligned hero (icon, title, subtitle) then one
-// glass card: the developer's name and role, one intro line,
-// and two full-width tappable link rows showing the actual
-// handles (@adnan.120hz, adnan120hz) with an external-link
-// chevron — instead of the old centered avatar card with two
-// side-by-side buttons.
 
 private struct DeveloperPage: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -213,23 +192,12 @@ private struct DeveloperPage: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
-            // Taller than the floating pill + dots, so the
-            // version line at the end is never hidden behind
-            // them — the old bar covered the card's bottom.
             .padding(.bottom, 120)
         }
     }
 }
 
 // MARK: - Page 2: Terms & Conditions
-//
-// English only, by the user's order — the title and the whole
-// content are hardcoded in TermsContent, with no wtLang.tr
-// calls and no WTLang keys. The page shares TermsContent with
-// the standalone TermsView (linked from the Tweaks tab footer),
-// so the wording never drifts. This is NOT a login gate: the
-// sign-in notice is about the official web page, and the app
-// itself never signs anyone in.
 
 private struct TermsPage: View {
     var isActive: Bool
@@ -246,7 +214,6 @@ private struct TermsPage: View {
                 TermsContent()
             }
             .padding(.horizontal, 20)
-            // Taller than the floating pill + dots, so the
             // last clause is never hidden behind them.
             .padding(.bottom, 120)
         }
@@ -254,23 +221,12 @@ private struct TermsPage: View {
 }
 
 // MARK: - Page 3: Features
-//
-// The same 18 v7.0 features, now grouped into four glass
-// cards instead of one flat list — Tweaks & System, Files &
-// Data, Look & Feel, Setup & More. The rows themselves are
-// unchanged (custom blue icon, title, one-line description), so every
-// existing translation key still applies; only the four
-// group headers are new keys.
 
 private struct FeaturesPage: View {
     @EnvironmentObject private var wtLang: WTLangStore
 
     var isActive: Bool
 
-    /// Every v7.0 feature, one short row each, grouped by
-    /// what it does. Titles reuse the app's existing
-    /// translation keys where they exist; the one-line
-    /// descriptions are Introducing keys.
     private var groups: [(title: String, features: [(icon: String, title: String, desc: String)])] {
         [
             ("Tweaks & System", [
@@ -333,19 +289,12 @@ private struct FeaturesPage: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 0)
-            // Taller than the floating pill + dots, so the
-            // last group's bottom row is never hidden behind
-            // them.
             .padding(.bottom, 120)
         }
     }
 
     private func featureRow(icon: String, title: String, desc: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            // Custom blue icon (made for this app — NO stock
-            // Unicode emoji): a solid blue tile with a white
-            // SF Symbol. Fixed size: row icons don't scale
-            // with Dynamic Type.
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255))
@@ -370,11 +319,8 @@ private struct FeaturesPage: View {
 }
 
 // MARK: - Page 4: License & Credits
-//
 // Mirrors LicenseView.swift: the same projects, the same
 // licenses, the same role wording. LicenseView stays the full
-// list (it also holds Aircard, CAPlayground, respring and the
-// compatibility table) — this page links out to it.
 
 private struct CreditsPage: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -397,8 +343,6 @@ private struct CreditsPage: View {
     }
 
     /// Same rows as LicenseView's credit cards, same wording.
-    /// mond is credited ONLY for CacheExtra key knowledge —
-    /// WorkTweaks is Adnan's original app, never a port.
     private var creditRows: [(name: String, role: String)] {
         [
             ("ForceQuit OS — worse_query", "The core system: the sandbox escape and MobileGestalt access this whole app is built on."),
@@ -469,7 +413,6 @@ private struct CreditsPage: View {
                 }
             }
             .padding(.horizontal, 20)
-            // Taller than the floating pill + dots, so the
             // full-license row is never hidden behind them.
             .padding(.bottom, 120)
         }

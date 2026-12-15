@@ -1,14 +1,6 @@
 import SwiftUI
 
 // MARK: - SQLite table editor (view)
-//
-// Table picker, a horizontally scrolling grid of the first
-// 200 rows, tap-a-cell editing (text / integer / real with
-// type validation, NULL via the Set NULL button), add and
-// delete rows, and Save — which applies the edits through
-// SQLite on the clone and writes the clone back over the
-// original (see SQLiteEditor.swift). BLOB cells are shown
-// read-only; the editor never lets a binary value be typed.
 
 struct SQLiteEditorView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -216,10 +208,6 @@ struct SQLiteEditorView: View {
     /// The cell's value as loaded, for the changed highlight.
     /// The editor keeps the loaded snapshot beside the rows.
     private func originalCell(rowIndex: Int, colIndex: Int) -> SQLiteCell {
-        // The rows array is replaced wholesale on every
-        // reload; while editing, the loaded snapshot lives in
-        // the editor's originalRows — exposed here through a
-        // lookup by rowid so the highlight survives sorting.
         editor.originalCell(rowid: editor.rows[rowIndex].rowid, colIndex: colIndex) ?? editor.rows[rowIndex].values[colIndex]
     }
 }

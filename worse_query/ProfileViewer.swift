@@ -3,29 +3,7 @@ import Combine
 import Darwin
 
 // MARK: - Configuration profile viewer (read-only)
-//
-// Lists the installed configuration profiles and the
-// supervision state from
-// systemgroup.com.apple.configurationprofiles — the same
-// directory the Lock Screen footnote reads. READ-ONLY by
-// design: nothing here is ever written, installed or
-// removed.
-//
-// The supervision audit follows Erosion-CN's ConfigView
 // (see License & Credits): a CloudConfigurationDetails.plist
-// that only says IsSupervised + OrganizationName — with no
-// genuine-MDM key (ConfigurationSource,
-// PostSetupProfileWasInstalled, AwaitDeviceConfigured,
-// CloudConfigurationUIComplete, ConfigurationURL,
-// AnchorCertificates, SupervisorHostCertificates) — is
-// fake-supervision residue, not real MDM. Real MDM is
-// protected and shown as such. There is NO supervision
-// toggle here: writing IsSupervised=true on a retail device
-// can trap Setup.app in an infinite remote-management loop
-// (never reaching the Home Screen), so that path is
-// permanently excluded.
-//
-// Every step logs with a [Profiles] prefix.
 
 struct ProfileFileEntry: Identifiable {
     let id = UUID()

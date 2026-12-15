@@ -1,17 +1,6 @@
 import SwiftUI
 
 // MARK: - Extra tab: free-form CacheExtra editor
-//
-// In the spirit of mond's CEView: the core system gives raw access to
-// MobileGestalt, so users can type ANY CacheExtra key and value here —
-// add new keys, edit values, delete keys. Edits are staged in the same
-// in-memory dictionary the tweak toggles use; "Apply Tweaks" in the
-// Tweaks tab writes them to disk (with the Respring / Restart choice).
-//
-// Since v3.8 the tab renders as Liquid Glass cards (WTGlassPage),
-// like every other page. The List's swipe-to-delete becomes a
-// long-press context menu on each key row — same immediate delete,
-// same editor, same add flow.
 
 enum ExtraValueKind: String, CaseIterable, Identifiable {
     case string = "String"
@@ -51,9 +40,6 @@ struct CacheExtraView: View {
         let _ = manager.dictVersion // re-render when the dict changes
         NavigationStack {
             WTGlassPage {
-                // Header block (v8.0 fix): kicker + big title +
-                // subtitle, replacing the hero card. English by
-                // design, like the rest of this tab.
                 WTPageHeader(
                     kicker: "WORKTWEAKS • CACHE EXTRA",
                     title: "Cache Extra",
@@ -61,10 +47,6 @@ struct CacheExtraView: View {
                     friend: .star
                 )
 
-                // Featured card (v8.0 fix): the Add Key action,
-                // promoted from the toolbar plus button, with
-                // Tweaky and his friends in their own row below
-                // the button.
                 WTSectionCard {
                     Button {
                         SoundEffects.playTap()

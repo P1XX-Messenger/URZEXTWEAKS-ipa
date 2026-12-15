@@ -1,53 +1,6 @@
 import SwiftUI
 
 // MARK: - Flag theme (v7.0)
-//
-// The accent color, gradients and backgrounds follow the
-// selected language's flag. The twenty palettes are deliberately
-// VISIBLY DISTINCT even where the flags look similar:
-//   en-US — blue accent (#0A84FF) + navy, red/white secondary
-//   id    — red accent (#E7000B) + white, top-to-bottom gradient
-//   zh    — deep red (#DE2910) + gold (#FFDE00), diagonal
-//           gradient
-//   vi    — bright red (#DA251D) + yellow (#FFFF00), horizontal
-//           gradient red → warm orange-red
-//   ru    — flag blue (#0039A6) + white/red tricolour;
-//           the blue is visibly darker than the US accent
-//           (#0A84FF), so the two never read as the same.
-//   ar    — Saudi green (#006C35) + white, top-to-bottom
-//           gradient; a darker green than the Brazilian
-//           green, and it never gradients to yellow
-//   pt-BR — green (#009C3B) + yellow (#FFDF00), diagonal
-//           gradient green → yellow
-//   es    — crimson red (#AA151B) + yellow (#F1BF00),
-//           top-to-bottom gradient; a darker red than zh/vi
-//   fr    — French blue (#0055A4) + red (#EF4135), diagonal
-//           gradient blue → red; the blue is visibly
-//           lighter/brighter than the Russian blue (#0039A6)
-//           and darker than the US accent (#0A84FF).
-//   eu    — red #C60B1E + green #009B48, diagonal gradient.
-//   ms    — navy #010066 + yellow #FFCC00, top-to-bottom.
-//   ms-BN — yellow #F7E017 + red #CE1126, horizontal.
-//   en-SG — light red #EF3340 + white, diagonal.
-//   fa    — bright green #239F40 + red #DA0001, top-to-bottom.
-//   ro    — 3-stop horizontal blue → yellow → red.
-//   ur    — darkest green #01411C + white, diagonal.
-//   zh-HK — same red #DE2910 as zh-Hans, white secondary
-//           (zh-Hans: gold) and top-to-bottom gradient
-//           (zh-Hans: diagonal).
-//   en-PG — red #CE1126 + black secondary, diagonal.
-//   en-NG — 3-stop horizontal green → white → green.
-//   ko-KP — red #ED1C27 → blue #024FA2 vertical gradient.
-// zh vs vi differ in red, in second color (gold vs pure
-// yellow), and in gradient direction and stops — so the
-// two themes never read as the same.
-//
-// Per user order, NO flag graphics anywhere in the UI:
-// no drawn flags, no flag emoji, no image assets. The
-// flag theme lives ONLY in accent colors/gradients, and
-// the language is shown by name text only. The Apple
-// logo watermark and the faint flag background were
-// removed in the same fix.
 
 struct WTTheme {
     let language: WTLanguage
@@ -323,11 +276,6 @@ struct WTTheme {
                 gradientEnd: .bottom
             )
         case .system:
-            // System has no theme of its own: the theme
-            // follows the resolved system language.
-            // WTLangStore.theme passes the effective
-            // language, so this case is a compile-safety
-            // net only (exhaustive switch).
             return WTTheme.forLanguage(WTSystemLanguage.resolve())
         }
     }

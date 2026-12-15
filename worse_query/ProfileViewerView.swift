@@ -1,12 +1,6 @@
 import SwiftUI
 
 // MARK: - Configuration Profiles page (read-only)
-//
-// Supervision audit, Lock Screen footnote / asset tag, the
-// parsed installed profiles, and the raw file list of the
-// ConfigurationProfiles directory. Nothing on this page
-// writes, installs or removes anything — supervision in
-// particular is permanently read-only (see ProfileViewer.swift).
 
 struct ProfileViewerView: View {
     @EnvironmentObject private var wtLang: WTLangStore

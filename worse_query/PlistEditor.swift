@@ -2,24 +2,6 @@ import Foundation
 import Combine
 
 // MARK: - Property list editor (engine)
-//
-// Opens a .plist from App Data as an editable key/type/value
-// table. New work — Erosion-CN has a plist viewer, not this
-// editor — following the same safety rules as the other
-// editors in this app:
-//
-//  - Top-level scalar values (String, Integer, Real, Bool,
-//    Date) are editable; nested dictionaries and arrays are
-//    shown read-only with their item count — the editor never
-//    rewrites a structure it cannot show.
-//  - Data values are shown read-only (base64 prefix + size).
-//  - Before the first save, a pristine backup of the original
-//    file is taken in the shared AppDataBackups store (the
-//    same store the hex editor uses). Saving refuses to
-//    proceed without that backup, and writes in place
-//    (truncate + write, verified by re-reading).
-//
-// Every step logs with a [Plist] prefix.
 
 enum PlistValueKind: String, CaseIterable {
     case string = "String"
@@ -43,9 +25,6 @@ struct PlistRow: Identifiable, Equatable {
     /// The scalar value (String / NSNumber / Date / Data).
     /// Nil for containers.
     var rawValue: Any?
-    /// Index in the original array, for array roots — so a
-    /// deleted row before a container never shifts the
-    /// container onto the wrong element. Nil for added rows.
     var originalIndex: Int?
     var isEditable: Bool { kind == .string || kind == .integer || kind == .real || kind == .bool || kind == .date }
 
@@ -186,9 +165,6 @@ final class PlistEditor: ObservableObject {
 
     // MARK: Editing
 
-    /// Apply an edited text to a row. Returns an error
-    /// message when the text cannot convert to the row's
-    /// type, or nil on success.
     func applyEdit(rowID: UUID, text: String) -> String? {
         guard let index = rows.firstIndex(where: { $0.id == rowID }) else { return "That row is gone." }
         let row = rows[index]
@@ -214,9 +190,6 @@ final class PlistEditor: ObservableObject {
         return nil
     }
 
-    /// Add a row. Dictionary roots need a unique key; array
-    /// roots append at the end. Returns an error message or
-    /// nil on success.
     func addRow(key: String, kind: PlistValueKind, text: String) -> String? {
         switch rootKind {
         case .dictionary:
@@ -269,9 +242,6 @@ final class PlistEditor: ObservableObject {
 
     // MARK: Save
 
-    /// Rebuild the plist from the rows, take a pristine
-    /// backup, and write in place (truncate + write,
-    /// verified by re-reading).
     func save(manager: AppDataManager) {
         guard !isSaving else { return }
         isSaving = true
@@ -297,9 +267,6 @@ final class PlistEditor: ObservableObject {
     }
 
     private func performSave(manager: AppDataManager) -> Result<String, VaultError> {
-        // Rebuild: containers and Data values come from the
-        // ORIGINAL plist (they are read-only in the editor),
-        // scalars come from the edited rows.
         guard let originalData = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
               let original = try? PropertyListSerialization.propertyList(from: originalData, options: [], format: nil) else {
             return .failure(VaultError(message: "The original file could not be re-read — nothing was written."))
@@ -324,11 +291,6 @@ final class PlistEditor: ObservableObject {
             guard let array = original as? [Any] else {
                 return .failure(VaultError(message: "The original file changed shape — nothing was written."))
             }
-            // Deleted elements are dropped; edited scalars
-            // are replaced in place; appended rows are added.
-            // Containers are taken from their ORIGINAL index,
-            // so a deletion before one never shifts it onto
-            // the wrong element.
             var rebuilt: [Any] = []
             for row in rows {
                 if let value = row.rawValue {

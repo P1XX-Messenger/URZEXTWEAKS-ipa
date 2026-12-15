@@ -1,26 +1,5 @@
 // MARK: - Airlift Wallet Cards
-//
 // Ported from adnan120hz/aircard-ios (WalletScanParser.swift,
-// AppViewModel.swift wallet section, Models.swift ImageEngine).
-// Custom Apple Wallet card art ("skins"): scan for card IDs in the
-// device syslog, attach a skin image per card, and flash the skins
-// into the card's .pkpass folder on-device via the Airlift exploit.
-//
-// Exact aircard behaviour kept:
-//  * WalletScanParser regexes + placeholder IDs, verbatim.
-//  * Card art is a 1536x969 PNG; flash writes the full skin set
-//    (see WalletImageEngine.prepareAllCardSkins) into
-//    /var/mobile/Library/Passes/Cards/<cardId>.pkpass, then
-//    invalidates the .cache / .pkcache leaves.
-//  * Skins are stored in Documents/WalletCards/card_<safeId>.png;
-//    card IDs + names + networks persist in UserDefaults under the
-//    aircard keys, so a card list survives reinstalls of either app.
-//  * Apple Card uses dynamic Metal GPU rendering and cannot take
-//    static art (see the note in AirliftWalletView).
-//
-// Flash and live scanning both need the pairing file (Sandbox ->
-// Utilities -> Get Pairing File). Nothing is faked: without a
-// pairing file the engine refuses to scan or flash.
 
 import Foundation
 import Combine
@@ -260,9 +239,6 @@ struct WalletCard: Identifiable, Equatable {
         return "Payment Card"
     }
 
-    /// Normalizes and cleans a card identifier, stripping paths, extensions
-    /// (.pkpass, .cache), quotes, and whitespace. Validates length and format.
-    /// Verbatim from aircard CardItem.cleanCardId.
     static func cleanCardId(_ raw: String) -> String? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         s = s.trimmingCharacters(in: CharacterSet(charactersIn: "'\",()<>;[]{}"))
@@ -365,9 +341,6 @@ enum WalletImageEngine {
         return resizeImage(normalized, targetSize: CGSize(width: 1536, height: 969))
     }
 
-    /// Prepares all exact resolution files for Apple Wallet pass skins.
-    /// Emits cardBackgroundCombined, diffuse, background, and strip so all
-    /// Apple Pay passes are covered. Verbatim from aircard.
     static func prepareAllCardSkins(from image: UIImage) -> [String: Data] {
         let normalized = normalizeAndDownsample(image, maxDimension: 2560)
         var skins: [String: Data] = [:]
@@ -451,10 +424,6 @@ final class AirliftWalletEngine: ObservableObject {
 
     // MARK: - Target host (aircard syncTargetHostsToRust, simplified)
 
-    /// Points the Rust core at the VPN gateway (10.7.0.1, the
-    /// aircard default) so the tunnel connects over the VPN interface
-    /// rather than 127.0.0.1. Aircard also appends tunnel candidates from
-    /// its NetworkStatus helper; WorkTweaks uses the gateway only.
     private nonisolated func syncTargetHost() {
         "10.7.0.1".withCString { _ = al_set_target_host($0) }
     }

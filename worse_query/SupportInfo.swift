@@ -2,19 +2,7 @@ import Foundation
 import UIKit
 
 // MARK: - Supported iOS releases (v2.0 enforced allowlist)
-//
-// WorkTweaks v2.0 only runs on the exact iOS builds listed below.
-// At launch the app reads the device's build number and compares it
-// against this list: a match opens the app, anything else lands on
 // the "not supported" screen. The same table is shown in License &
-// Credits and on the unsupported screen, so what the app says and
-// what it enforces can never drift apart. One exception (fix
-// round 8, item 4): an unlisted build INSIDE the supported range
-// (21A5248v .. 24C65) synthesizes a partial entry in
-// matchedRelease from the device's own version/build, so the app
-// opens in partial mode instead of blocking a version Apple
-// shipped between two listed builds. No build number is invented
-// — the entry is the device's build, labelled as unlisted.
 
 struct SupportedRelease: Identifiable {
     /// e.g. "iOS 27.0.1"
@@ -98,9 +86,6 @@ enum SupportInfo {
         UIDevice.current.systemVersion
     }
 
-    /// The device's iOS build number, e.g. "24A446"
-    /// (sysctl kern.osversion — the same string Apple's build
-    /// train uses, so it can be matched against the allowlist).
     static var deviceBuild: String {
         var size = 0
         sysctlbyname("kern.osversion", nil, &size, nil, 0)
@@ -129,10 +114,7 @@ enum SupportInfo {
         )
     }
 
-    /// Every build the app launches on — the main table plus
     /// the iOS 17 rows. License & Credits lists this table, so
-    /// what the app says and what it enforces can never drift
-    /// apart.
     static var displayedReleases: [SupportedRelease] {
         airliftIOS17Releases + supportedReleases
     }
@@ -148,14 +130,6 @@ enum SupportInfo {
         matchedRelease?.partial == true
     }
 
-    /// Tweaks menu (worse_query sandbox escape): unlocked ONLY
-    /// from iOS 27.0 developer beta 1 (24A5355q) through iOS 27.3
-    /// beta 1 (24C5037i). The escape is alive only in that
-    /// range and patched in 27.3 beta 2 (24C5049d) — so iOS 17 /
-    /// 18 / 26 and 27.3 beta 2 / beta 3 / RC (and anything
-    /// later, including a 27.3 final) stay locked. The other
-    /// tabs/menus (Sandbox App Data, Airlift, partial restore)
-    /// are NOT gated by this — partial support stays as it is.
     static var tweaksMenuUnlocked: Bool {
         let build = deviceBuild
         guard !build.isEmpty else { return false }
@@ -172,14 +146,6 @@ enum SupportInfo {
 
     // MARK: - Deploy method availability
 
-    /// The iOS 17 builds Airlift supports. Kept apart from
-    /// supportedReleases on purpose: iOS 17 is NOT a fully
-    /// supported version, it only gets App Data + Airlift
-    /// (partial) — and matchedRelease above matches it so the
-    /// app launches there instead of showing the unsupported
-    /// screen. One row per unique build (an RC and its final
-    /// release share a build, so they merge into one row with
-    /// both names in the notes, like the table above).
     static let airliftIOS17Releases: [SupportedRelease] = [
         SupportedRelease(version: "iOS 17.0 Beta 1", build: "21A5248v", notes: "Developer Beta 1", releaseDate: "June 5, 2023", partial: true),
         SupportedRelease(version: "iOS 17.0 Beta 2", build: "21A5268h", notes: "Developer Beta 2", releaseDate: "June 21, 2023", partial: true),
@@ -265,10 +231,6 @@ enum SupportInfo {
             if idx > hi { return .aboveMaximum }
             return .available
         }
-        // Not a listed build: decide by build-train order.
-        // Below iOS 26.0 is below the minimum; above
-        // iOS 27.3 beta 1 (worse_query patched in beta 2) is
-        // above the maximum.
         if compareBuilds(build, "23A341") == .orderedAscending { return .belowMinimum }
         if compareBuilds(build, "24C5037i") == .orderedDescending { return .aboveMaximum }
         return .available
@@ -283,16 +245,9 @@ enum SupportInfo {
         if let idx = supportedReleases.firstIndex(where: { $0.build == build }) {
             // iOS 18 (22*) and iOS 26 (23*) are fully in range.
             if build.hasPrefix("22") || build.hasPrefix("23") { return .available }
-            // iOS 27 (24*): table order decides — the 27.2 beta 2
-            // row is the cap. (Table order is chronological, which
-            // matters here: 27.2 RC/final builds sort before the
-            // betas lexicographically but come after them.)
             let cap = supportedReleases.firstIndex(where: { $0.build == "24B5089g" }) ?? supportedReleases.count
             return idx <= cap ? .available : .aboveMaximum
         }
-        // Not a listed build: decide by train. 21*/22*/23* are
-        // iOS 17/18/26 (available); 24* is iOS 27, capped at
-        // 27.2 beta 2; anything newer is above the maximum.
         if build.hasPrefix("21") || build.hasPrefix("22") || build.hasPrefix("23") { return .available }
         if build.hasPrefix("24") {
             if compareBuilds(build, "24A5355q") == .orderedAscending { return .belowMinimum }
@@ -317,13 +272,6 @@ enum SupportInfo {
     static var posterBoardEscapeAvailable: Bool { posterBoardEscapeGate == .available }
     static var posterBoardAirliftAvailable: Bool { posterBoardAirliftGate == .available }
 
-    /// Apple build-train order: year digits, train letter,
-    /// finals (no letter suffix — RC / final releases) sort
-    /// AFTER the betas of the same train letter, then build
-    /// number, then the beta suffix letter. So 24B115 (27.2 RC)
-    /// sorts after 24B5089g (27.2 beta 2), and 24A435 (27.0 RC)
-    /// after the 27.0 betas but before every 24B build.
-    /// Unparseable strings fall back to a plain comparison.
     static func compareBuilds(_ lhs: String, _ rhs: String) -> ComparisonResult {
         func key(_ s: String) -> (Int, String, Int, Int, String)? {
             guard let re = try? NSRegularExpression(pattern: #"^(\d+)([A-Z])(\d+)([a-z]?)$"#),

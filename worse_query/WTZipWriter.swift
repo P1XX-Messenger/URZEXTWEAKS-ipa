@@ -1,15 +1,6 @@
 import Foundation
 
 // MARK: - Stored ZIP writer (shared)
-//
-// Minimal ZIP writer used by the Wi-Fi file sharing folder
-// download and the Voice Memos batch export: STORE (no
-// compression), data descriptors (flag bit 3) so file data
-// streams in 64 KB chunks without a pre-pass for CRC/sizes,
-// central directory at the end. One file at a time is ever
-// in memory. Files >= 4 GB are refused (ZIP32 limit).
-// Written for WorkTweaks — the Save Vault has its own
-// private writer with the same shape; this one is shared.
 
 final class WTStoredZipWriter {
     private let url: URL
@@ -257,9 +248,6 @@ final class WTStoredZipWriter {
         }
     }()
 
-    /// Incremental CRC-32 update. `state` is the running
-    /// (unfinalized) state — start with 0xFFFF_FFFF and XOR
-    /// with 0xFFFF_FFFF once at the end to finalize.
     private func crc32Update(_ state: UInt32, _ bytes: UnsafeRawBufferPointer) -> UInt32 {
         var c = state
         for byte in bytes {

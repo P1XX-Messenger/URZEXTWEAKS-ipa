@@ -1,10 +1,5 @@
 // MARK: - Pairing support (v6.1)
-//
 // Ported from adnan120hz/aircard-ios (Utilities.swift):
-// KeepAlive keeps the app alive (silent audio) while the user
-// approves the pairing PIN in Settings; LocalNetworkAuthorization
-// triggers the Local Network permission dialog with a throwaway
-// Bonjour probe. Only the probe names were adapted.
 
 import Foundation
 import AVFAudio
@@ -82,9 +77,6 @@ final class KeepAlive: NSObject {
 
 // MARK: - Local Network permission
 
-/// Triggers the Local Network permission dialog by briefly advertising and
-/// browsing a throwaway Bonjour service. Non-blocking with short timeout
-/// so it never hangs the pairing flow.
 @MainActor
 final class LocalNetworkAuthorization {
     private var browser: NWBrowser?

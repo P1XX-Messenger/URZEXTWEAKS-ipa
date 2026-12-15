@@ -1,14 +1,7 @@
 import SwiftUI
 
 // MARK: - License & Credits
-//
-// WorkTweaks is built on open-source work. This page credits every
-// upstream project and person whose code or technique ships in the app.
-//
-// Since v3.8 the page renders as Liquid Glass cards (WTGlassPage),
-// like every other page — presentation only; the credits and
 // license texts are unchanged, apart from the 3105 reference the
-// user asked to add below.
 
 struct LicenseView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -255,9 +248,6 @@ struct LicenseView: View {
                     .padding(.vertical, 7)
                     Divider()
                         .padding(.leading, 14)
-                    // Fix round 7, item 5: beta testers added
-                    // 2026-12-10. Names are shown exactly as
-                    // given, no links (none were given).
                     VStack(alignment: .leading, spacing: 3) {
                         Text("alfndv1")
                             .font(.subheadline.weight(.semibold))
@@ -280,9 +270,6 @@ struct LicenseView: View {
                     .padding(.vertical, 7)
                     Divider()
                         .padding(.leading, 14)
-                    // Dima added 2026-12-10: the defrosty beta
-                    // tester (test-phone owner) was missing from
-                    // this list — the full team is credited now.
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Dima")
                             .font(.subheadline.weight(.semibold))

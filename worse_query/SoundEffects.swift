@@ -1,12 +1,6 @@
 import AVFoundation
 import Foundation
 
-/// Short UI sounds: a soft tap for menus and features, a soft
-/// swipe for tab switches. Bundled WAVs, played through
-/// AVAudioPlayer on the .ambient session — so they respect the
-/// silent switch and never stop the user's music. One master
-/// switch (wt.soundEffectsEnabled, on by default) lives in the
-/// Sandbox tab.
 enum SoundEffects {
     private static let enabledKey = "wt.soundEffectsEnabled"
 

@@ -4,11 +4,6 @@ import Combine
 // MARK: - Language system
 
 enum WTLanguage: String, CaseIterable, Identifiable {
-    // First in the picker (allCases order): follow the iOS
-    // system language. Not a language — selection only;
-    // `language` (WTLangStore) always resolves it to a
-    // concrete language, so .system never reaches a theme,
-    // icon, table or versionLabel at runtime.
     case system = "system"
     case enUS = "en-US"
     case id = "id"
@@ -36,10 +31,6 @@ enum WTLanguage: String, CaseIterable, Identifiable {
     /// Name shown in the language picker, in its own language.
     var displayName: String {
         switch self {
-        // The picker renders the System row itself (tr("System")
-        // + the resolved language's name), so this is a fallback
-        // for any other caller: the name of the language System
-        // currently resolves to.
         case .system: return WTSystemLanguage.resolve().displayName
         case .enUS: return "English (US)"
         case .id: return "Indonesia"
@@ -67,9 +58,6 @@ enum WTLanguage: String, CaseIterable, Identifiable {
     /// The "{Language} Version" line of the Sandbox header card.
     var versionLabel: String {
         switch self {
-        // As displayName: the resolved language's label. The
-        // Sandbox header reads lang.language (effective), so
-        // this is a fallback only.
         case .system: return WTSystemLanguage.resolve().versionLabel
         case .enUS: return "English Version"
         case .id: return "Indonesia Version"
@@ -105,21 +93,11 @@ final class WTLangStore: ObservableObject {
         }
     }
 
-    /// The resolved system language, as a raw code, when the
-    /// user picked System. @Published so the whole app
-    /// re-renders when the system language changes; ignored
-    /// for any other selection.
     @Published private(set) var systemResolvedCode: String = "en-US"
 
     /// The language the user picked, "system" included.
     var selection: WTLanguage { WTLanguage(rawValue: code) ?? .enUS }
 
-    /// The language actually in effect. When the user picked
-    /// System this is the resolved system language; otherwise
-    /// it is the selection itself. Never .system — theme,
-    /// icon, header and tr() all read this, never selection.
-    /// Reads systemResolvedCode so views re-render when the
-    /// system language changes.
     var language: WTLanguage {
         if selection == .system {
             return WTLanguage(rawValue: systemResolvedCode) ?? .enUS
@@ -128,9 +106,6 @@ final class WTLangStore: ObservableObject {
     }
     var theme: WTTheme { WTTheme.forLanguage(language) }
 
-    /// Re-resolves the system language (System choice only).
-    /// Called at launch, on picking System, and whenever iOS
-    /// posts NSLocale.currentLocaleDidChangeNotification.
     func refreshSystemLanguage() {
         guard selection == .system else { return }
         let resolved = WTSystemLanguage.resolve()
@@ -149,10 +124,6 @@ final class WTLangStore: ObservableObject {
         // Re-apply the stored language's icon (no-op when it
         // is already active, so no alert on launch).
         WTAppIcon.apply(for: language)
-        // Re-resolve when the user changes the system
-        // language in iOS Settings while the app is alive.
-        // (If iOS restarts the app instead, the init above
-        // re-resolves at launch.)
         localeChangeCancellable = NotificationCenter.default
             .publisher(for: NSLocale.currentLocaleDidChangeNotification)
             .sink { [weak self] _ in self?.refreshSystemLanguage() }
@@ -185,17 +156,11 @@ final class WTLangStore: ObservableObject {
     }
 }
 
-/// Non-observed convenience for non-View code (log lines and
-/// helpers). Views must use the environment object's tr(_:)
-/// so they re-render when the language changes.
 func L(_ key: String) -> String {
     WTLangStore.shared.tr(key)
 }
 
 // MARK: - String tables
-//
-// Keyed by language code, then by the exact English source
-// string. English needs no table — the key is the string.
 
 enum WTStrings {
     static let table: [String: [String: String]] = [
@@ -1254,8 +1219,6 @@ enum WTStrings {
         "Installed on %@": "Terinstal pada %@",
         "No packages could be loaded from the app bundle.": "Tidak ada paket yang bisa dimuat dari app bundle.",
 
-
-
         "Install complete — patched (revision 7). Signed with your certificate — ready to launch.": "Instal selesai — sudah di-patch (revisi 7). Sudah di-sign dengan sertifikatmu — siap launch.",
         "Install complete — patched (revision 7). No certificate imported, so it cannot launch yet.": "Instal selesai — sudah di-patch (revisi 7). Belum ada sertifikat, jadi belum bisa launch.",
 
@@ -1270,9 +1233,6 @@ enum WTStrings {
         "Geode": "Geode",
 
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Kalau Siri mentok di 'Adding support for Siri is in progress' padahal modelnya sudah terunduh, itu masalah yang berbeda — metode ini tidak memperbaikinya.",
-
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Ketuk \"Jump to Siri line\" — tombol itu langsung lompat ke baris Siri yang tepat untuk perangkat ini (biasanya baris 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Ketuk \"Flip the Siri letter\" di editor — tombol itu hanya mengubah satu huruf di baris Siri: A menjadi g untuk menyalakan patch, g menjadi A untuk mematikannya. Lalu ketuk Save — backup asli dibuat sebelum penyimpanan pertama.",
@@ -2343,8 +2303,6 @@ enum WTStrings {
         "Installed on %@": "安装于 %@",
         "No packages could be loaded from the app bundle.": "无法从 App 包中加载任何软件包。",
 
-
-
         "Install complete — patched (revision 7). Signed with your certificate — ready to launch.": "安装完成——已打补丁（修订版 7）。已用你的证书签名——可以启动了。",
         "Install complete — patched (revision 7). No certificate imported, so it cannot launch yet.": "安装完成——已打补丁（修订版 7）。尚未导入证书，因此还无法启动。",
 
@@ -2359,9 +2317,6 @@ enum WTStrings {
         "Geode": "Geode",
 
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "如果 Siri 卡在“Adding support for Siri is in progress”而模型已经下载，那是另一个问题——此方法无法解决。",
-
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "点按“Jump to Siri line”——它会直接跳到此设备的准确 Siri 行（通常是第 104 行）。",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "在编辑器中点击“Flip the Siri letter”——它只会更改 Siri 行上的一个字母：A 变成 g 表示开启补丁，g 变成 A 表示关闭补丁。然后点击 Save——首次保存前会创建原始备份。",
@@ -3432,8 +3387,6 @@ enum WTStrings {
         "Installed on %@": "Đã cài đặt vào %@",
         "No packages could be loaded from the app bundle.": "Không thể tải gói nào từ app bundle.",
 
-
-
         "Install complete — patched (revision 7). Signed with your certificate — ready to launch.": "Cài đặt xong — đã vá (bản sửa 7). Đã ký bằng chứng chỉ của bạn — sẵn sàng khởi chạy.",
         "Install complete — patched (revision 7). No certificate imported, so it cannot launch yet.": "Cài đặt xong — đã vá (bản sửa 7). Chưa có chứng chỉ nên chưa thể khởi chạy.",
 
@@ -3448,9 +3401,6 @@ enum WTStrings {
         "Geode": "Geode",
 
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Nếu Siri kẹt ở 'Adding support for Siri is in progress' trong khi mô hình đã tải xuống, đó là một vấn đề khác — phương pháp này không khắc phục được.",
-
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Chạm \"Jump to Siri line\" — nó sẽ nhảy tới đúng dòng Siri cho thiết bị này (thường là dòng 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Chạm “Flip the Siri letter” trong trình chỉnh sửa — nó chỉ thay đổi một chữ cái trên dòng Siri: A thành g để bật bản vá, g thành A để tắt bản vá. Sau đó chạm Save — bản sao lưu gốc được tạo trước lần lưu đầu tiên.",
@@ -4521,8 +4471,6 @@ enum WTStrings {
         "Installed on %@": "Установлено %@",
         "No packages could be loaded from the app bundle.": "Не удалось загрузить пакеты из app bundle.",
 
-
-
         "Install complete — patched (revision 7). Signed with your certificate — ready to launch.": "Установка завершена — пропатчено (ревизия 7). Подписано твоим сертификатом — готово к запуску.",
         "Install complete — patched (revision 7). No certificate imported, so it cannot launch yet.": "Установка завершена — пропатчено (ревизия 7). Сертификат не импортирован, поэтому запуск пока невозможен.",
 
@@ -4537,9 +4485,6 @@ enum WTStrings {
         "Geode": "Geode",
 
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Если Siri зависла на 'Adding support for Siri is in progress', хотя модель уже загружена, это другая проблема — этот метод её не решает.",
-
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Нажмите \"Jump to Siri line\" — кнопка перейдёт к точной строке Siri для этого устройства (обычно строка 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Нажмите «Flip the Siri letter» в редакторе — она меняет только одну букву в строке Siri: A становится g, чтобы включить патч, а g становится A, чтобы выключить его. Затем нажмите Save — перед первым сохранением создаётся исходная резервная копия.",
@@ -5619,8 +5564,6 @@ enum WTStrings {
         "Geode": "Geode",
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "إذا كان Siri عالقا على «Adding support for Siri is in progress» مع تنزيل النموذج بالفعل، فهذه مشكلة مختلفة — لا تحلها هذه الطريقة.",
 
-
-
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "اضغط على \"Jump to Siri line\" — سينتقل مباشرة إلى سطر Siri الصحيح لهذا الجهاز (عادة السطر 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "اضغط على «Flip the Siri letter» في المحرر — فهو يغير حرفا واحدا فقط في سطر Siri: يصبح A هو g لتشغيل التصحيح، ويصبح g هو A لإيقافه. ثم اضغط على Save — تنشأ نسخة احتياطية أصلية قبل أول حفظ.",
         "Flip the Siri letter": "اقلب حرف Siri",
@@ -6698,8 +6641,6 @@ enum WTStrings {
         "Legacy": "Legado",
         "Geode": "Geode",
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Se a Siri estiver travada em 'Adding support for Siri is in progress' com o modelo já baixado, isso é outro problema — este método não o corrige.",
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Toque em \"Jump to Siri line\" — ele pula direto para a linha exata da Siri neste dispositivo (geralmente a linha 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Toque em “Flip the Siri letter” no editor — ele altera apenas uma letra na linha Siri: A vira g para ativar o patch, g vira A para desativá-lo. Depois toque em Salvar — um backup original é feito antes do primeiro salvamento.",
@@ -7779,8 +7720,6 @@ enum WTStrings {
         "Geode": "Geode",
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Si Siri está atascada en 'Adding support for Siri is in progress' con el modelo ya descargado, ese es un problema diferente — este método no lo soluciona.",
 
-
-
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Toca \"Jump to Siri line\" — salta directamente a la línea exacta de Siri para este dispositivo (normalmente la línea 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Toca “Flip the Siri letter” en el editor — solo cambia una letra de la línea Siri: A pasa a ser g para activar el parche, g pasa a ser A para desactivarlo. Luego toca Guardar — se hace una copia de seguridad original antes del primer guardado.",
         "Flip the Siri letter": "Cambiar la letra Siri",
@@ -8858,8 +8797,6 @@ enum WTStrings {
         "Legacy": "Hérité",
         "Geode": "Geode",
         "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it.": "Si Siri est bloqué sur « Adding support for Siri is in progress » alors que le modèle est déjà téléchargé, c'est un problème différent — cette méthode ne le résout pas.",
-
-
 
         "Tap \"Jump to Siri line\" — it jumps to the exact Siri line for this device (usually line 104).": "Touchez « Jump to Siri line » — le bouton va directement à la ligne Siri exacte pour cet appareil (généralement la ligne 104).",
         "Tap \"Flip the Siri letter\" in the editor — it changes only the one letter on the Siri line: A becomes g to turn the patch on, g becomes A to turn it off. Then tap Save — a pristine backup is made before the first save.": "Touchez « Flip the Siri letter » dans l'éditeur — il ne change qu'une seule lettre sur la ligne Siri : A devient g pour activer le correctif, g devient A pour le désactiver. Puis touchez Enregistrer — une sauvegarde d'origine est effectuée avant le premier enregistrement.",

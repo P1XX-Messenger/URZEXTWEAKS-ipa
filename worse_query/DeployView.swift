@@ -2,26 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - Deploy page
-//
-// Import a Deploy package — v5: ONE .zip file from the
-// Package Builder (older .deploy archives and plain folders
-// still import) — check its manifest, resolve its one
-// target app by itself, preview exactly what will happen,
-// and apply. No location picking: the target and the
-// destinations come from the zip's manifest. The package
-// format and the safety rules are documented on this page
-// itself, under "Package Format".
-//
-// The page is composed of two shared sections, so the App
-// Data ••• menu's "Package Builder" page can host exactly
-// the same machinery: DeployStoreSection (the "My Packages"
-// store and its builder) and DeployPreviewSection (the
-// manifest / files / target / result preview every loaded
-// package lands in, however it was loaded).
-//
-// Since v3.8 the page renders as Liquid Glass cards
-// (WTGlassPage/WTSectionCard), like every other page —
-// presentation only; the deploy flow is unchanged.
 
 /// The content types every Deploy package picker accepts:
 /// a folder, or a .zip / .deploy archive.
@@ -36,16 +16,7 @@ private func deployPackageContentTypes() -> [UTType] {
 struct DeployView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @ObservedObject var appDataManager: AppDataManager
-    /// When set, the Deploy method is fixed to this value and
-    /// the method picker shows only that row — one menu entry,
-    /// one method (v8.0 fix 7, Task C: the App Data "Deploy
-    /// Package via Airlift" entry). Nil keeps the picker as
-    /// before (the Normal entry and every other host).
     var forcedMethod: DeployMethod? = nil
-    /// When true, the "My Packages" store section is hidden, so
-    /// the only way to load a package is the .zip importer
-    /// below — the Airlift entry requires a zip import (fix 7,
-    /// Task C). False keeps the store as before.
     var zipImportOnly: Bool = false
     @StateObject private var deployManager = DeployManager()
 
@@ -156,10 +127,6 @@ struct DeployView: View {
         }
     }
 
-    /// Show a loaded package in the preview/deploy flow
-    /// below — the same state a fresh import lands in.
-    /// Bumping resolveRequest makes the preview resolve
-    /// the target by itself (v5: no location picking).
     private func presentLoadedPackage(_ loaded: LoadedDeployPackage) {
         package = loaded
         importError = nil
@@ -171,15 +138,6 @@ struct DeployView: View {
 }
 
 // MARK: - Package store ("My Packages")
-//
-// The stored-package list and everything attached to it:
-// the New Package / Import Package… actions, the
-// builder/editor sheet, the export share sheet and the
-// delete confirmation. One implementation, hosted by both
-// the Deploy page and the Package Builder page, so both
-// entry points show the same live store. Deploying a
-// stored package is handed to the host (onDeploy), which
-// shows it in its own preview flow.
 
 struct DeployStoreSection: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -357,9 +315,6 @@ struct DeployStoreSection: View {
         }
     }
 
-    /// Deploy a stored package by feeding its folder through
-    /// the regular loader into the host's preview flow — no
-    /// second deploy path.
     private func deployStoredPackage(_ stored: StoredDeployPackage) {
         switch DeployManager.loadPackage(from: stored.folderURL) {
         case .success(let loaded):
@@ -373,10 +328,6 @@ struct DeployStoreSection: View {
     private func exportStoredPackage(_ stored: StoredDeployPackage) {
         if let url = DeployManager.exportZipURL(for: stored) {
             storeError = nil
-            // The SwiftUI `.sheet` + DeployShareSheet never
-            // appears on device (diagnosed in LogView, fix
-            // round 5) — present through UIKit like
-            // DeployBuilderView does.
             DeploySharePresenter.present(items: [url])
         } else {
             storeError = wtLang.tr("The package could not be exported.")
@@ -385,27 +336,13 @@ struct DeployStoreSection: View {
 }
 
 // MARK: - Deploy preview (manifest / files / target / result)
-//
-// The preview every loaded package lands in: its manifest,
-// its files, target resolution and the Deploy button, then
-// the run's result lines. Hosted by the Deploy page and by
-// the Package Builder page; the package itself is the
-// host's state, so both pages drive the one preview.
 
 struct DeployPreviewSection: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @ObservedObject var appDataManager: AppDataManager
     @Binding var package: LoadedDeployPackage?
     @ObservedObject var deployManager: DeployManager
-    /// Bumped by the host whenever a package is presented,
-    /// so the target resolves itself — v5: no location
-    /// picking, the manifest names the target and the
-    /// destinations.
     @Binding var resolveRequest: UUID
-    /// When set, the method is fixed to this value (see
-    /// DeployView.forcedMethod) — the host entry chose the
-    /// method, so the picker shows only that row. Nil keeps
-    /// the picker as before.
     var forcedMethod: DeployMethod? = nil
 
     @State private var wantsResolve = false
@@ -415,19 +352,6 @@ struct DeployPreviewSection: View {
     @State private var method: DeployMethod = DeployMethod.defaultMethod
     /// Pairing + VPN status, for the Airlift transport gate.
     @State private var transportStatus = TransportGate.check()
-    /// Subscription state, observed so the Apply button
-    /// opens the paywall once the free uses / tier quota
-    /// are spent, and the uses left show under it. The
-    /// counters are observed too so the quota line updates
-    /// live after a successful deploy.
-    @AppStorage("wt.subscriptionTier") private var subscriptionTierRaw = ""
-    @AppStorage("wt.airliftDeployCount") private var airliftDeployCount = 0
-    @AppStorage("wt.normalDeployCount") private var normalDeployCount = 0
-    @State private var showSubscriptions = false
-    /// The method the last Apply tap used — the quota
-    /// recorder below needs it, because lastResult alone
-    /// does not say which method ran.
-    @State private var deployMethodUsed: DeployMethod?
     /// Receipt folder of the last Normal deploy already
     /// counted, so one result is never counted twice.
     @State private var recordedNormalDeployReceipt: String?
@@ -436,9 +360,6 @@ struct DeployPreviewSection: View {
         deployManager.isResolving || (wantsResolve && appDataManager.isScanning)
     }
 
-    /// Identity of the presented package, for change
-    /// detection: presenting a different package cancels a
-    /// resolve that was still waiting on the container scan.
     private var packageKey: String? {
         package.map { "\($0.bundleID)|\($0.scope)|\($0.files.count)|\($0.name ?? "")" }
     }
@@ -447,12 +368,6 @@ struct DeployPreviewSection: View {
         Group {
             if let package {
                 // MARK: Deploy method (v8.0)
-                //
-                // Exactly two options, each with its supported
-                // iOS range and gated to that range. Normal is
-                // the existing worse_query flow; Airlift runs
-                // the same package flow through the Airlift
-                // exploit over the pairing + VPN tunnel.
                 WTSectionCard(header: wtLang.tr("Deploy Method")) {
                     VStack(alignment: .leading, spacing: 0) {
                         if let forced = forcedMethod {
@@ -585,19 +500,9 @@ struct DeployPreviewSection: View {
 
                             Button {
                                 SoundEffects.playTap()
-                                // Quota gate (Plus/Pro): spent free
-                                // uses / tier quota opens the
-                                // paywall, not the deploy.
-                                let canUse = method == .airlift
-                                    ? SubscriptionStore.canUseAirliftDeploy
-                                    : SubscriptionStore.canUseNormalDeploy
-                                if !canUse {
-                                    showSubscriptions = true
-                                } else if method == .airlift {
-                                    deployMethodUsed = .airlift
+                                if method == .airlift {
                                     deployManager.deployViaAirlift(package: package)
                                 } else {
-                                    deployMethodUsed = .normal
                                     deployManager.deploy(package: package)
                                 }
                             } label: {
@@ -619,13 +524,6 @@ struct DeployPreviewSection: View {
                             }
                             .disabled(deployManager.isDeploying || !methodAvailable || (method == .airlift && !transportStatus.isReady))
 
-                            if let quotaLine = deployQuotaLine {
-                                Text(quotaLine)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 14)
-                                    .padding(.bottom, 10)
-                            }
                         } else {
                             Button {
                                 autoResolve()
@@ -664,9 +562,6 @@ struct DeployPreviewSection: View {
             }
         }
         .onAppear {
-            // A forced method (one menu entry, one method)
-            // wins over the default — the resolve re-runs for
-            // it through onChange(of: method) below.
             if let forced = forcedMethod, method != forced {
                 method = forced
             }
@@ -676,9 +571,6 @@ struct DeployPreviewSection: View {
             transportStatus = TransportGate.check()
         }
         .onChange(of: method) { _, _ in
-            // The target resolves differently per method
-            // (Airlift can fall back to the tunnel lookup),
-            // so switching methods re-resolves from scratch.
             deployManager.resolvedContainerPath = nil
             deployManager.resolveError = nil
             deployManager.lastResult = nil
@@ -693,26 +585,6 @@ struct DeployPreviewSection: View {
                 deployManager.resolveTarget(package: package, containers: appDataManager.containers, viaAirlift: method == .airlift)
             }
         }
-        .onChange(of: deployManager.lastResult?.receiptFolderName) { _, folder in
-            // Normal-deploy quota: DeployManager records
-            // Airlift successes itself, but it is not
-            // subscription-aware for Normal — so the view
-            // records a successful Normal deploy here, once
-            // per receipt folder (receipt names are unique
-            // per run). A failed deploy has no receipt folder
-            // (or zero successes), so failures never consume
-            // a use. Airlift results are skipped here — they
-            // are already counted by DeployManager.
-            guard let folder, folder != recordedNormalDeployReceipt,
-                  deployMethodUsed == .normal,
-                  let result = deployManager.lastResult, result.succeeded > 0
-            else { return }
-            recordedNormalDeployReceipt = folder
-            SubscriptionStore.recordNormalDeploySuccess()
-        }
-        .sheet(isPresented: $showSubscriptions) {
-            GetSubscriptionsView(paywall: true)
-        }
     }
 
     /// Whether the currently selected method is offered on
@@ -721,37 +593,6 @@ struct DeployPreviewSection: View {
         method == .normal ? SupportInfo.normalDeployAvailable : SupportInfo.airliftDeployAvailable
     }
 
-    /// Quota line under the Apply button, or nil when there
-    /// is nothing to show (Pro = unlimited). Free uses come
-    /// first, then the tier quota: Plus Airlift is 2 free +
-    /// 10 tier = 12 total; Plus Normal is 20. Reads the
-    /// @AppStorage values directly (not the store statics)
-    /// so the line refreshes live when a count changes.
-    private var deployQuotaLine: String? {
-        // Fork: premium gating removed — no quota line to show.
-        return nil
-        let tier = SubscriptionTier(rawValue: subscriptionTierRaw) ?? .none
-        switch method {
-        case .airlift:
-            if tier == .pro { return nil }
-            if tier == .plus {
-                let total = SubscriptionStore.freeAirliftUses + SubscriptionStore.plusAirliftUses
-                return wtLang.tr("Airlift deploys left: %d of 12", max(0, total - airliftDeployCount))
-            }
-            return wtLang.tr("Free Airlift deploys left: %d of 2", max(0, SubscriptionStore.freeAirliftUses - airliftDeployCount))
-        case .normal:
-            if tier == .pro { return nil }
-            if tier == .plus {
-                return wtLang.tr("Normal deploys left: %d of 20", max(0, SubscriptionStore.plusNormalDeployUses - normalDeployCount))
-            }
-            return wtLang.tr("Deploy via normal needs a Plus or Pro subscription.")
-        }
-    }
-
-    /// One Deploy Method option row: title, supported iOS
-    /// range, what it does, and — when the gate closes it —
-    /// the honest reason, in orange. Unavailable options
-    /// cannot be selected.
     private func methodRow(_ option: DeployMethod) -> some View {
         let gate = option == .normal ? SupportInfo.normalDeployGate : SupportInfo.airliftDeployGate
         let available = gate == .available
@@ -822,11 +663,6 @@ struct DeployPreviewSection: View {
         }
     }
 
-    /// The result card footer: where the backup/receipt went,
-    /// plus any honest Airlift caveats (translated from the
-    /// result's note keys). When no backup was made, the folder
-    /// holds only the receipt — the footer says so instead of
-    /// promising a restore.
     private func resultFooter(_ result: DeployRunResult) -> String? {
         var parts: [String] = []
         if let folder = result.receiptFolderName {
@@ -861,11 +697,6 @@ struct DeployPreviewSection: View {
         .padding(.vertical, 8)
     }
 
-    /// Resolve the presented package's target by itself:
-    /// the manifest names the target, the destinations come
-    /// from the zip — v5 has no location picking. The
-    /// Application scope waits for the App Data scan when
-    /// it has not run yet.
     private func autoResolve() {
         guard let package else { return }
         if package.scope == "Application", appDataManager.containers.isEmpty, !appDataManager.didScan {
@@ -882,11 +713,6 @@ struct DeployPreviewSection: View {
 }
 
 // MARK: - Deploy History page
-//
-// One entry per deploy, read from the receipts in the backup
-// store (newest first). Restore writes each backup back in
-// place under a fresh grant; files the deploy created are
-// deleted again.
 
 struct DeployHistoryView: View {
     @EnvironmentObject private var wtLang: WTLangStore

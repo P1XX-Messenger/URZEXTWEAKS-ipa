@@ -23,19 +23,12 @@ struct IconPackPhoneSlot: View {
             Text(wtLang.tr(labelKey))
                 .font(.subheadline.weight(.semibold))
             ZStack {
-                // The phone bezel: a rounded rectangle in
-                // black, with a thin border so a black bezel
-                // reads on dark screens.
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .fill(bezelColor)
                     .overlay(
                         RoundedRectangle(cornerRadius: 28, style: .continuous)
                             .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
                     )
-                // The photo, clipped to neat rounded
-                // corners inside the bezel. Aspect ratio
-                // 1170:2532 is the screenshots' own ratio
-                // — the photo is never stretched.
                 if let image = UIImage(named: assetName) {
                     Image(uiImage: image)
                         .resizable()

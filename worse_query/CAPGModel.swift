@@ -3,32 +3,6 @@ import SwiftUI
 import UIKit
 
 // MARK: - CA Playground layer editor: project model
-//
-// Original Swift model of the layer system documented at
-// https://caplayground.mintlify.app (CAPlayground, web editor for
-// animated iOS wallpapers). No CAPlayground code is used anywhere
-// here — the model is written from scratch from the documented
-// layer types, properties, animations and states:
-//
-//   - 9 layer kinds: Text, Basic (shape), Gradient, Image, Video,
-//     Emitter, Replicator, Liquid Glass, Transform (Gyro / 3D)
-//   - Geometry + opacity + blend mode + filters per layer
-//   - Groups / sublayers: every layer can hold children
-//   - Keyframe animations per layer (keyPath, duration, loop)
-//   - States: Locked / Unlock / Sleep overrides per layer
-//   - Export: .tendies-style PosterBoard descriptor via
-//     CAPGExport (main.caml + index.xml + assets), installed
-//     through the app's existing PosterBoardManager path.
-//
-// Canvas coordinates are points in the device's screen bounds
-// (origin top-left), the same space CAML uses. Layers are stored
-// back-to-front: layers[0] is the backmost, like CAPlayground's
-// list (top of the list = back).
-//
-// v1 scope (see CAPGExport for the export side): the model holds
-// everything above, but the project itself lives in memory only
-// (no save / load to disk yet) and video layers export their
-// first frame as a still until frame-animation export lands.
 
 enum CAPGLayerKind: String, Codable, CaseIterable {
     case text
@@ -148,9 +122,6 @@ enum CAPGAnimationKeyPath: String, Codable, CaseIterable {
     }
 }
 
-/// One keyframe animation on a layer (v1: a single from -> to
-/// animation per layer, like CAPlayground's Animations tab with
-/// two key values).
 struct CAPGAnimation: Codable, Equatable {
     var keyPath: CAPGAnimationKeyPath = .opacity
     var fromValue: Double = 0
@@ -160,10 +131,6 @@ struct CAPGAnimation: Codable, Equatable {
     var autoreverses: Bool = false
 }
 
-/// Per-state override: what changes about a layer when the
-/// device is in this state (opacity and/or offset). The preview
-/// applies these; export of LKState elements is still pending
-/// (CAPGExport).
 struct CAPGStateOverride: Codable, Equatable {
     var opacity: Double?
     var offsetX: Double = 0
@@ -309,9 +276,6 @@ struct CAPGProject: Codable, Equatable {
 
     var canvasSize: CGSize { CGSize(width: canvasWidth, height: canvasHeight) }
 
-    /// Starter project: a full-screen gradient, a rounded shape
-    /// and a title — so the first open shows the editor working
-    /// instead of an empty canvas.
     static func starter() -> CAPGProject {
         let screen = UIScreen.main.bounds.size
         var project = CAPGProject(name: "Custom", canvasWidth: Double(screen.width), canvasHeight: Double(screen.height))

@@ -60,9 +60,6 @@ private var cacheDataOffsets: [String: Int] = [:]
 
 func cacheDataOffset(_ key: String) -> Int {
     if let cached = cacheDataOffsets[key] {
-        // Silent on purpose: this runs inside tweak read(), which the UI
-        // calls on every pass. Printing here once created an endless
-        // log-spam loop (print -> console update -> re-render -> read).
         return cached
     }
 
@@ -129,9 +126,6 @@ func cacheDataOffset(_ key: String) -> Int {
         }
     }
 
-    // Stage 5 failure analysis: on arm64e the table may hold authenticated
-    // pointers whose high bits differ from the plain address — count how
-    // many entries match once the high 16 bits are masked off.
     let plainAddr = UInt(bitPattern: keyPtr)
     var maskedMatches = 0
     var firstRaw: UInt = 0
@@ -145,11 +139,6 @@ func cacheDataOffset(_ key: String) -> Int {
 }
 
 func cacheDataSafeOffset(_ key: String, in data: NSMutableData) -> Int? {
-    // Silent on purpose (see cacheDataOffset): Internal Features'
-    // read() calls this on every UI pass, so printing here floods the
-    // Log endlessly even when the user touches nothing. Failures are
-    // surfaced once, via canApply's error string, when a toggle is
-    // actually attempted.
     let offset = cacheDataOffset(key)
     guard offset > 0, offset <= data.length - MemoryLayout<Int>.size else {
         return nil
@@ -158,26 +147,12 @@ func cacheDataSafeOffset(_ key: String, in data: NSMutableData) -> Int? {
 }
 
 // MARK: - iPadOS CacheData locator (Nugget: MobileGestaltCacheDataTweak)
-//
 // Port of leminlimez/Nugget's MobileGestaltCacheDataTweak — a purely
-// file-based way to find the iPadOS device-class slot inside CacheData:
-// it pattern-matches the CacheData hex string instead of scanning
-// libMobileGestalt.dylib in memory (mond's approach, whose scan fails
-// on this device/iOS). WorkGestalt/worse_query contain no tweak code,
-// so per the user's direction this tweak uses the file method.
-// sliceStart/sliceLength are Nugget's constants; every offset below is
-// a HEX-STRING character index, exactly as in Nugget's implementation.
 
 enum NuggetIPadOSLocator {
     static let sliceStart = 1616
     static let sliceLength = 200
 
-    // Performance (fix for app-wide lag): the locator only ever reads
-    // bytes ~[770, 920] of CacheData (anchor window + validated slots).
-    // It works byte-natively on that window only — never converting the
-    // whole CacheData to a hex string — and memoizes the result keyed
-    // by those bytes + the total length, because tweak read() runs on
-    // every UI pass and must stay effectively O(1).
     private static var cached: (region: Data, totalLength: Int, slot: Int, value: Character)?
     private static let regionLower = 700
     private static let regionUpper = 1000
@@ -198,9 +173,6 @@ enum NuggetIPadOSLocator {
         return Data(bytes: cacheData.bytes.advanced(by: lower), count: upper - lower)
     }
 
-    /// Finds the "left" device-class slot. Returns (slot, currentValue)
-    /// or (nil, error) with Nugget's error messages when the pattern
-    /// does not hold on this CacheData.
     static func locate(in cacheData: NSData) -> (slot: Int?, value: Character?, error: String?) {
         let totalHexCount = cacheData.length * 2
         guard totalHexCount > sliceStart else {
@@ -213,10 +185,6 @@ enum NuggetIPadOSLocator {
 
         let bytes = cacheData.bytes.bindMemory(to: UInt8.self, capacity: cacheData.length)
 
-        // Nugget: find `0+(?:5555)*([0-9a-f]{4})` in the slice (hex chars
-        // [sliceStart, sliceStart+sliceLength) = bytes [808, 908)); the
-        // first capture whose 4 hex chars contain >= 3 non-zero chars
-        // anchors the offsets. Only this window is hex-encoded.
         let windowStartByte = sliceStart / 2
         let windowEndByte = min((sliceStart + sliceLength) / 2, cacheData.length)
         var windowChars: [Character] = []
@@ -266,9 +234,6 @@ enum NuggetIPadOSLocator {
         return (loffset, value, nil)
     }
 
-    /// Sets the device-class slot to "3" (iPadOS on) or "1" (off) inside
-    /// the dictionary's CacheData — a single-nibble edit in place.
-    /// Returns an error string or nil.
     static func setSlot(in dict: NSMutableDictionary, enabled: Bool) -> String? {
         guard let cacheData = dict["CacheData"] as? NSMutableData else {
             return "CacheData is missing from MobileGestalt."
@@ -292,22 +257,6 @@ enum NuggetIPadOSLocator {
 }
 
 // MARK: - Siri AI CacheData patch (Filza line-104 edit, file-based)
-//
-// The published "turn on new Siri AI" method edits one line of the
-// cached MobileGestalt plist in Filza: the base64 line that decodes
-// to 51 bytes — thirteen zero bytes, 0x01, then zeros — has the byte
-// at offset 21 of that line flipped from 0x00 to 0x02. WorkTweaks
-// does the same edit in memory (staged until Apply writes it),
-// located the same file-based way as Nugget's iPadOS locator:
-// the plist serializes CacheData as 51-byte base64 lines, so the
-// target is one 51-byte-aligned chunk. The guide names it as file
-// line 104, which is chunk 97 (CacheData starts at file line 7);
-// that chunk is tried first and accepted only if its bytes match
-// the expected shape, otherwise every aligned chunk is scanned
-// for the pattern. More than one match — or none — refuses
-// honestly instead of writing to the wrong place. Verified
-// against the user's own plist (CacheVersion 24A446): the line
-// is present there; the locator still re-validates on device.
 
 enum SiriAICachePatch {
     /// Bytes per base64 line in the serialized plist.
@@ -320,9 +269,6 @@ enum SiriAICachePatch {
 
     private static var cachedOffset: Int?
 
-    /// The chunk matches the target line with the flip byte at
-    /// `flip` (0x00 = patch off, 0x02 = patch on): byte 13 is
-    /// 0x01 and every other byte is 0x00.
     private static func lineMatches(_ bytes: UnsafePointer<UInt8>, at offset: Int, flip: UInt8) -> Bool {
         guard bytes[offset + 13] == 0x01, bytes[offset + flipOffsetInLine] == flip else { return false }
         for i in 0..<lineLength where i != 13 && i != flipOffsetInLine {
@@ -347,16 +293,6 @@ enum SiriAICachePatch {
             print("(siri-ai) cache patch slot at byte \(guideOffset) (guide line 104)")
             return (guideOffset, nil)
         }
-        // 2. Scan every byte offset for the pattern, not just
-        // 2. Scan every byte offset for the pattern, not just
-        // 51-byte-aligned chunks: on newer iOS the same 51-byte
-        // shape can sit at a shifted offset when CacheData grows.
-        // The shape itself is unchanged (byte 13 = 0x01, flip
-        // byte 21 = 0x00/0x02, rest 0x00) and exactly one match
-        // is required, so no offset is ever guessed.
-        // (Restored from v5.3.1 — the v5.2.1 restore that v6.1
-        // was built from had lost this unaligned scan, so a
-        // shifted slot was missed on every iOS.)
         var matches: [Int] = []
         var offset = 0
         while offset + lineLength <= cacheData.length {
@@ -377,14 +313,6 @@ enum SiriAICachePatch {
         return (matches[0], nil)
     }
 
-    /// Dumps what the pattern scan saw, so a "not found" on a new
-    /// iOS version can be decoded from the Log alone instead of
-    /// needing the whole CacheData file: the CacheData length, the
-    /// guide chunk (line 104) as hex, and every 51-byte-aligned
-    /// chunk that contains a 0x01 byte (the marker the Siri AI slot
-    /// carries) with its non-zero byte positions. The slot moved
-    /// or reshaped on the new iOS if it is not the 27.0.1 shape
-    /// (byte 13 = 0x01, byte 21 = flip, rest zero).
     private static func logPatternDiagnostics(_ bytes: UnsafePointer<UInt8>, _ length: Int) {
         print("(siri-ai) pattern not found — CacheData length \(length) bytes, \(length / lineLength) chunks")
         let guideOffset = guideLineChunk * lineLength
@@ -593,22 +521,6 @@ enum TweakCatalog {
             }
         ),
 
-        // Siri AI Cache Patch — the Filza line-104 edit from the
-        // published "turn on new Siri AI" method, done by hand
-        // in WorkTweaks instead of Filza: one CacheData byte (line
-        // 104 of com.apple.MobileGestalt.plist, byte 21 of that
-        // 51-byte line) flipped 0x00 -> 0x02 in the Mobile
-        // Gestalt.plist text editor. The automatic toggle is
-        // gone: on some devices the 51-byte shape matches more
-        // than once ("ambiguous") and the patch refuses to guess,
-        // so the user flips the byte on line 104 by hand. Used
-        // together with the Apple Intelligence toggle, a spoof to
-        // an Apple Intelligence device (Spoofing picker: iPhone
-        // 17 Pro), and the Charge Limit Menu toggle; Apply,
-        // respring, then restart, and Join Waitlist appears in
-        // Settings > Apple Intelligence & Siri. Honest limit (the
-        // method's own author says so): this makes the waitlist
-        // appear; the model download may still refuse.
         GestaltTweak(
             id: slug("Siri AI Cache Patch"),
             title: "Siri AI Cache Patch",
@@ -641,10 +553,6 @@ enum TweakCatalog {
             }
         ),
 
-        // Enable iPadOS Mode — CacheExtra keys from mond/Nugget (same 5),
-        // but the CacheData device-class slot is located with Nugget's
-        // file-based pattern method (per the user's direction for this
-        // tweak), NOT mond's libMobileGestalt.dylib scan.
         GestaltTweak(
             id: slug("Enable iPadOS Mode"),
             title: "Enable iPadOS Mode",
@@ -762,10 +670,6 @@ enum TweakCatalog {
 }
 
 // MARK: - Tweak presentation (v2.0: one icon + tint per tweak)
-//
-// Purely cosmetic metadata for the Tweaks list — every catalog tweak
-// has its OWN SF Symbol and tint color here, keyed by tweak id.
-// Nothing in this section touches keys, values, or read/write logic.
 
 enum TweakTint: String {
     case blue, indigo, purple, pink, red, orange, yellow, green, mint, teal, cyan, brown, gray
@@ -900,12 +804,6 @@ final class GestaltManager: ObservableObject {
     /// Bumped on every in-memory mutation so SwiftUI re-reads toggle states.
     @Published var dictVersion: Int = 0
 
-    /// Reset Extra bookkeeping: the pre-edit value of every
-    /// CacheExtra key the Extra tab has touched since dictNow
-    /// was loaded, recorded at first touch (deep-copied, so
-    /// later in-place mutations can't rewrite it). Keys the
-    /// Extra tab added — they had no loaded value — are in
-    /// extraEditAddedKeys instead.
     private var extraEditBaseline: [String: Any] = [:]
     private var extraEditAddedKeys: Set<String> = []
 
@@ -920,10 +818,6 @@ final class GestaltManager: ObservableObject {
 
     /// Set when Apply succeeds: the Tweaks tab offers Respring / Restart.
     @Published var showPostApplyChoice = false
-    /// Set after a successful Revert or Backup restore: those changes
-    /// require a full device restart (user requirement — a respring is
-    /// not enough), so the presenting view shows the Restart Required
-    /// dialog instead of auto-respringing.
     @Published var showRestartRequired = false
     /// Manual restart guide popup (title + text), presented
     /// when the user picks "Restart Device".
@@ -954,12 +848,6 @@ final class GestaltManager: ObservableObject {
         return Self.stValue(for: selectedST)
     }
 
-    /// ArtworkDeviceSubType value for a subtype tag. iPhone 17
-    /// Pro shares iPhone 16 Pro's value (2622) and iPhone 17
-    /// Pro Max shares iPhone 16 Pro Max's (2868) — the subtype
-    /// is the display's vertical pixel count, and both pairs
-    /// share a screen (2622x1206 / 2868x1320). Same for
-    /// iPhone 18 Pro / 18 Pro Max; iPhone Duo is 2034.
     static func stValue(for tag: String) -> Int {
         switch tag {
         case "no_dynamic_island": return 0
@@ -980,17 +868,8 @@ final class GestaltManager: ObservableObject {
         }
     }
 
-    /// The subtype tag the user last applied, remembered so the
-    /// picker keeps showing it: several tags share one value
-    /// (18 Pro = 16 Pro, 18 Pro Max = 16 Pro Max), so the
-    /// reverse map alone cannot tell them apart after a reload
-    /// — that is why a picked 18 Pro Max used to "disappear"
-    /// back into iPhone 16 Pro.
     private static let lastSubtypeTagKey = "wt.lastSubtypeTag"
 
-    /// The stored tag, but only when it still matches the
-    /// device's actual subtype value — a stale tag (subtype
-    /// changed elsewhere) is never trusted.
     static func rememberedSubtypeTag(forDeviceValue value: Int) -> String? {
         guard let tag = UserDefaults.standard.string(forKey: lastSubtypeTagKey), !tag.isEmpty else { return nil }
         if tag == "og" { return stToSelMap[value] == nil ? tag : nil }
@@ -1024,11 +903,6 @@ final class GestaltManager: ObservableObject {
 
     // MARK: Grant (mond: unsbx.swift grant_path / grant_mg)
 
-    /// Takes the sandbox extension on the gestalt *directory* exactly like
-    /// mond's grant_mg() and holds it for the whole session. The App Group
-    /// string is the one the signed app can actually access (see
-    /// AppGroupResolver) — mond hardcodes its own group because mond is
-    /// installed with its entitlements intact.
     @discardableResult
     func grantMGAccess() -> Bool {
         if mgHandle > 0 { return true }
@@ -1115,9 +989,6 @@ final class GestaltManager: ObservableObject {
                     newProductType = machineName()
                 }
 
-                // WorkTweaks add-on: first successful load also seeds the
-                // Backup tab's original snapshot — unless the caller
-                // asked not to (the intro gating's "+" step, item 20).
                 if seedOriginalSnapshot {
                     self.seedOriginalSnapshotIfNeeded()
                 }
@@ -1187,11 +1058,6 @@ final class GestaltManager: ObservableObject {
 
     // MARK: Custom Region Model (GestaltX: RegionCode / RegionInfo)
 
-    /// MobileGestalt keys for the sales region. RegionCode is the
-    /// bare code ("PA"); RegionInfo (and legacyRegionInfo, when
-    /// present) is the sales suffix shown in Settings > General >
-    /// About ("PA/A"). GestaltX documents both: the suffix
-    /// follows the RegionInfo key, the code follows RegionCode.
     static let regionCodeKey = "h63QSdBCiT/z0WU6rdQv6Q"
     static let regionInfoKey = "zHeENZu+wbg7PUprwNwBWg"
     static let legacyRegionInfoKey = "yK+xavymRGZ3xWc1tb8XDg"
@@ -1200,10 +1066,6 @@ final class GestaltManager: ObservableObject {
     /// Settings > General > About (e.g. "MPUA3PA/A").
     static let modelNumberKey = "97JDvERpVwO+GHtthIh7hA"
 
-    /// Normalizes a typed region suffix ("PA/A", "pa", "PA") into
-    /// the (code, suffix) pair. Every documented suffix ends in
-    /// "/A" (LL/A, PA/A, ZA/A, J/A, CH/A, TA/A, B/A, C/A).
-    /// Returns nil when the code is not 1–2 letters.
     static func normalizedRegion(from input: String) -> (code: String, suffix: String)? {
         let cleaned = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let code = cleaned.split(separator: "/").first.map(String.init) ?? ""
@@ -1262,11 +1124,6 @@ final class GestaltManager: ObservableObject {
         print("(extra) removed \(key)")
     }
 
-    /// Remember a key's loaded value the first time the Extra
-    /// tab touches it, before the edit lands. Only the Extra
-    /// mutators above call this — tweak staging writes through
-    /// writeOn / writeOff directly, so it is never recorded
-    /// here and Reset Extra can never touch a tweak's state.
     private func noteExtraEditBaseline(forKey key: String) {
         guard extraEditBaseline[key] == nil, !extraEditAddedKeys.contains(key) else { return }
         if let current = cacheExtra?[key] {
@@ -1294,14 +1151,6 @@ final class GestaltManager: ObservableObject {
         extraEditAddedKeys.removeAll()
     }
 
-    /// Reset Extra: undo every change and addition made in the
-    /// Extra tab since the dictionary was loaded. Keys added
-    /// in Extra are removed; keys edited or deleted in Extra
-    /// return to their loaded values, so CacheExtra is exactly
-    /// what it would be with zero Extra edits. Like the edits
-    /// themselves, this only mutates the in-memory dictionary:
-    /// nothing is written to disk, and it takes effect through
-    /// the normal Apply Tweaks flow.
     func resetExtraEdits() {
         guard let extra = cacheExtra else { return }
         let edited = extraEditBaseline
@@ -1342,18 +1191,11 @@ final class GestaltManager: ObservableObject {
             let artwork = extra["oPeik/9e8lQWMszEjbPzng"] as? NSMutableDictionary ?? NSMutableDictionary()
             extra["oPeik/9e8lQWMszEjbPzng"] = artwork
             artwork["ArtworkDeviceSubType"] = selectedSTValue
-            // Remember the picked tag: several tags share one
-            // value, so only the tag remembers which one the
-            // user actually chose.
             UserDefaults.standard.set(selectedST, forKey: Self.lastSubtypeTagKey)
             if enableDeviceName {
                 artwork["ArtworkDeviceProductDescription"] = deviceName
             }
 
-            // Custom Region Model: the typed sales suffix
-            // (e.g. "PA/A") writes RegionCode ("PA") plus the
-            // suffix to the RegionInfo keys that already exist,
-            // else RegionInfo alone (GestaltX's applyRegion).
             if enableCustomRegion, let region = Self.normalizedRegion(from: customRegionSuffix) {
                 extra[Self.regionCodeKey] = region.code
                 let present = [Self.regionInfoKey, Self.legacyRegionInfoKey].filter { extra[$0] != nil }
@@ -1362,9 +1204,6 @@ final class GestaltManager: ObservableObject {
                 }
             }
 
-            // Custom Model: the typed model number (e.g. "MPUA3PA/A")
-            // is written as-is to the Model Number key (trimmed only —
-            // no uppercasing or other normalization).
             if enableCustomModel {
                 let trimmedModel = customModelNumber.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmedModel.isEmpty {
@@ -1390,9 +1229,6 @@ final class GestaltManager: ObservableObject {
             lastError = nil
             ApplyHistory.record(source: "Tweaks", detail: "MobileGestalt applied (tweaks + CacheExtra written).")
             refreshSnapshots()
-            // The user chooses: some tweaks (especially Apple
-            // Intelligence) need a full restart, not just a respring —
-            // the Tweaks tab presents the Respring / Restart choice.
             showPostApplyChoice = true
         } catch {
             print("(mg) failed to apply mobilegestalt: \(error)")
@@ -1419,12 +1255,6 @@ final class GestaltManager: ObservableObject {
 
     // MARK: Manual restart guide (post-Apply choice)
 
-    /// Present the manual restart guide. The app never restarts
-    /// the device itself — iOS gives apps no way to do that —
-    /// so choosing "Restart Device" presents the shared guide
-    /// (ManualRestartGuide) and the user restarts by hand. The
-    /// presenting views show restartAlertTitle /
-    /// restartAlertMessage in an alert.
     func presentManualRestartGuide() {
         restartAlertTitle = ManualRestartGuide.title
         restartAlertMessage = ManualRestartGuide.message
@@ -1433,10 +1263,6 @@ final class GestaltManager: ObservableObject {
 
     // MARK: Restart required (Revert / Restore)
 
-    /// Revert and Backup restores used to auto-respring; per the user
-    /// they now require a full restart. This just raises the flag — the
-    /// Tweaks / Backup views present the Restart Required dialog, whose
-    /// Restart Device button presents the manual restart guide.
     private func requireRestart() {
         print("[WorkTweaks] Changes saved - a full restart is required.")
         showRestartRequired = true
@@ -1561,12 +1387,6 @@ final class GestaltManager: ObservableObject {
         return url
     }
 
-    /// Writes the Original snapshot (original.plist) from the
-    /// live MobileGestalt file, but only if none exists yet.
-    /// Pure file work — no @Published state is touched here, so
-    /// it is nonisolated and the first-load path may call it
-    /// from its background queue; callers refresh the snapshot
-    /// list afterwards.
     private nonisolated func seedOriginalSnapshotIfNeeded() {
         let snapshotsDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("WorkTweaks/Backups", isDirectory: true)

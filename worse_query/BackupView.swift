@@ -1,18 +1,5 @@
 import SwiftUI
 
-/// The Backup tab.
-///
-/// Every Apply first saves a snapshot of the MobileGestalt state at that
-/// moment, and the first successful load saves the original backup. This
-/// view lists those snapshots with the data inside them (which tweaks were
-/// on, and the value of every tweak key), and can restore:
-/// - a whole snapshot,
-/// - a single tweak from a snapshot,
-/// - a single key from a snapshot.
-///
-/// Since v3.8 the tab renders as Liquid Glass cards (WTGlassPage),
-/// like every other page. The List's swipe-to-delete on snapshots
-/// becomes a long-press context menu — same delete, same rows.
 struct BackupView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @ObservedObject var manager: GestaltManager
@@ -22,10 +9,6 @@ struct BackupView: View {
     var body: some View {
         NavigationStack {
             WTGlassPage {
-                // Header block (v8.0 fix): kicker + big title +
-                // subtitle, replacing the hero card. The subtitle
-                // reuses the snapshot explainer, so the header
-                // adds no new translation keys.
                 WTPageHeader(
                     kicker: "WORKTWEAKS • BACKUP",
                     title: wtLang.tr("Backup"),
@@ -33,9 +16,6 @@ struct BackupView: View {
                     friend: .cloud
                 )
 
-                // Featured card (v8.0 fix): Back Up Now, promoted
-                // to the top of the page with Tweaky and his
-                // friends in their own row below the button.
                 WTSectionCard {
                     Button {
                         manager.createManualSnapshot()
@@ -97,10 +77,6 @@ struct BackupView: View {
                     }
                 }
 
-                // All Data Backup: user-picked photos/videos
-                // into BackUP_Data, restore via share sheet —
-                // the same PhotoBackupView/PhotoRestoreView
-                // that power this section.
                 WTSectionCard(header: wtLang.tr("All Data Backup"), headerIcon: "photo.on.rectangle") {
                     VStack(alignment: .leading, spacing: 0) {
                         Button {

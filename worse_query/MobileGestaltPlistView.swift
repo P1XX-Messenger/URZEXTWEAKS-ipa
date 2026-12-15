@@ -3,62 +3,11 @@ import UIKit
 import Combine
 
 // MARK: - Mobile Gestalt.plist viewer + editor (manual Siri AI Cache Patch)
-//
-// The automatic Siri AI Cache Patch refuses to guess when its
-// 51-byte shape matches more than once ("ambiguous"), so the
-// patch is manual now: this page shows the on-disk
-// MobileGestalt.plist as text — the same lines Filza shows —
-// with line numbers, and an editor with a find field so the
-// user can jump to line 104 and flip the Siri byte by hand.
-//
-// Layout is edit-first: the "Open with Text Editor" and
-// "Jump to Siri line" actions sit at the TOP of the page, so
-// the first thing the user sees is how to edit; the read-only
-// lines list lives below them, collapsed behind "View file
-// lines". (Before, the editor link sat below a 420pt-tall
-// read-only list, so the user never found it and tried typing
-// in the read-only lines — which cannot type.)
-//
-// Typing in the editor is a real UITextView (FindableTextEditor).
-// It fills the editor page (.frame maxWidth/maxHeight .infinity —
-// a scrolling UITextView reports no intrinsic height, so without
-// the frame it can collapse to a strip with nothing to tap) and
-// takes focus on open and on "Jump to Siri line", so the
-// keyboard is up and the Siri character is selected — the user
-// just types over it.
-//
-// Representation, verified from the engine (GestaltManager):
-// the file is read fresh from disk after the session grant
-// (MGPaths.gestalt) and serialized to XML with
-// PropertyListSerialization — the same serializer the engine's
-// own Apply uses (mond serializes as XML), so the lines match
-// Filza's view of the same file: CacheData's base64 is wrapped
-// at 51 bytes per line and CacheData starts at file line 7, so
-// chunk 97 is file line 104. Nothing is assumed, though: the
-// viewer COMPUTES the Siri line in its own rendering (the
-// base64 line whose 51 bytes match the Siri shape) and
-// highlights it, so the line is findable even if the key order
-// ever shifts. The flip itself is one base64 character: byte
-// 21 of the 51-byte chunk is the first byte of a base64 group,
-// so 0x00 -> 0x02 changes the 30th character of that line
-// from 'A' to 'g' ("AAAA" -> "AgAA").
-//
-// Saving parses the edited XML, refuses unless ONLY CacheData
-// changed (same length, every other key identical), makes a
-// pristine backup before the first save (the hex editor's
-// AppDataBackups pattern), then writes through the engine's own
-// mgWrite (in-place, verified, rollback on failure) and
-// reloads. The on-disk format stays a plist — nothing here
-// writes raw text over the file.
 
 /// The manual patch's state, read from the CacheData bytes.
 enum SiriPatchState {
     case on, off, ambiguous, moved, notFound, noCacheData
 
-    /// Reads the state from raw CacheData: chunk 97 (the guide's
-    /// line 104) first; if its bytes do not match the Siri shape,
-    /// the engine's own locator decides whether the patch sits
-    /// elsewhere, is ambiguous, or is absent.
     static func current(cacheData: Data?) -> SiriPatchState {
         guard let cacheData else { return .noCacheData }
         let guideOffset = SiriAICachePatch.guideLineChunk * SiriAICachePatch.lineLength
@@ -107,10 +56,6 @@ enum SiriPatchState {
     }
 }
 
-/// The manual guide's steps (English source strings, translated
-/// through WTLang like every other user-facing string). Shared
-/// by the Siri guide card and Tutorials >
-/// Guide C so they never drift apart.
 enum SiriManualGuide {
     static let plistSteps: [String] = [
         "First, back up MobileGestalt in the Backup tab — tap \"Back Up Now\" before changing anything.",
@@ -123,11 +68,6 @@ enum SiriManualGuide {
 
     static let thenLine = "Then turn on the Apple Intelligence toggle and set the Spoofing picker (under Apple Intelligence) to iPhone 17 Pro — Join Waitlist should appear in Settings > Apple Intelligence & Siri."
 
-    /// Caveat appended to every rendering of the guide (same
-    /// sentence as Guide C's last step): the stuck-on-"Adding
-    /// support..." state is a different problem this method
-    /// does not fix. Kept as a separate constant so thenLine's
-    /// existing translations stay valid.
     static let stuckDisclaimer = "If Siri is stuck on 'Adding support for Siri is in progress' with the model already downloaded, that is a different problem — this method does not fix it."
 }
 
@@ -156,11 +96,6 @@ final class MobileGestaltPlistStore: ObservableObject {
         let siriState: SiriPatchState
     }
 
-    /// Reads the on-disk file fresh and serializes it to XML
-    /// text. The Siri line is the base64 line of CacheData chunk
-    /// 97 (line 104 when CacheData starts at file line 7); when
-    /// the patch instead sits at another offset, its line is
-    /// used, so the highlight is always the real patch line.
     private static func loadFromDisk() throws -> LoadedPlist {
         let raw = try Data(contentsOf: URL(fileURLWithPath: MGPaths.gestalt))
         guard let plist = try PropertyListSerialization.propertyList(from: raw, options: [], format: nil) as? NSDictionary else {
@@ -238,10 +173,6 @@ final class MobileGestaltPlistStore: ObservableObject {
         hasUnappliedChanges = !(loaded.dict.isEqual(manager.dictNow))
     }
 
-    /// Saves edited XML text. Returns an error string, or nil on
-    /// success. Refuses unless ONLY CacheData changed (same
-    /// length, every other key identical) — the editor is for the
-    /// Siri byte, not a free-form way to corrupt MobileGestalt.
     func save(editedText: String, manager: GestaltManager) -> String? {
         guard let data = editedText.data(using: .utf8),
               let plist = try? PropertyListSerialization.propertyList(from: data, options: .mutableContainersAndLeaves, format: nil),
@@ -315,16 +246,9 @@ private struct FindRequest: Equatable {
 private struct FindableTextEditor: UIViewRepresentable {
     @Binding var text: String
     @Binding var jumpToLine: Int?
-    /// When set to a line number, jumps to that line AND selects
-    /// its 30th base64 character — the single character the Siri
-    /// flip changes ('A' -> 'g'). The user just types over it.
     @Binding var jumpToSiriCharLine: Int?
     @Binding var findRequest: FindRequest?
     @Binding var matchInfo: String
-    /// Set to true to bring the keyboard up for the text view
-    /// (cleared once served). The editor sets it on open so the
-    /// user can type immediately instead of hunting for a tap
-    /// target.
     @Binding var focusRequest: Bool
 
     func makeUIView(context: Context) -> UITextView {
@@ -392,12 +316,6 @@ private struct FindableTextEditor: UIViewRepresentable {
             textView.scrollRangeToVisible(range)
         }
 
-        /// Selects the single character the Siri flip changes:
-        /// the 30th base64 character of the line (byte 21 of the
-        /// 51-byte chunk is the first byte of a base64 group, so
-        /// 0x00 -> 0x02 changes only that character, 'A' -> 'g').
-        /// Leading whitespace is skipped; the line must hold at
-        /// least 30 base64 characters or nothing is selected.
         func selectSiriChar(_ line: Int, in textView: UITextView) {
             let lines = textView.text.components(separatedBy: "\n")
             guard line >= 1, line <= lines.count else { return }
@@ -491,9 +409,6 @@ struct MobileGestaltPlistView: View {
                     .padding(.horizontal, 14).padding(.vertical, 10)
                 }
             } else {
-                // Edit-first: the actions are the first thing on
-                // the page; the read-only lines sit below them,
-                // collapsed, so nothing buries the way to type.
                 editCard
                 stateCard
                 linesDisclosure
@@ -551,10 +466,6 @@ struct MobileGestaltPlistView: View {
         }
     }
 
-    /// The edit actions, first on the page. Two full-width
-    /// rows, one under the other: side by side they do not fit —
-    /// both labels together are ~410pt wide against ~315pt of
-    /// card width on his phone, so a row would truncate.
     private var editCard: some View {
         WTSectionCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -619,10 +530,6 @@ struct MobileGestaltPlistView: View {
         }
     }
 
-    /// The read-only lines, collapsed by default: the list is
-    /// reference, not the way to edit, so it must not push the
-    /// edit actions off the screen. Expanding it scrolls to the
-    /// highlighted Siri line, as before.
     private var linesDisclosure: some View {
         WTSectionCard {
             DisclosureGroup {
@@ -680,13 +587,6 @@ struct MobileGestaltPlistEditorView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @Environment(\.dismiss) private var dismiss
 
-    /// When set, the editor opens already jumped to this line's
-    /// Siri character, keyboard up — the viewer passes the Siri
-    /// line for its "Jump to Siri line" button. Nil opens the
-    /// plain editor (keyboard still comes up: the page is for
-    /// typing). No default here: a `let` with a default cannot
-    /// be assigned again in init, so the init below (default nil)
-    /// is the only place it is set.
     let jumpToSiriLineOnOpen: Int?
 
     @State private var editedText: String = ""
@@ -702,9 +602,6 @@ struct MobileGestaltPlistEditorView: View {
     @State private var saveMessage: String?
     @State private var saveSucceeded = false
 
-    /// Explicit init: the synthesized memberwise init only takes
-    /// the two properties without defaults (store, manager), so
-    /// the jump-on-open parameter needs its own init.
     init(store: MobileGestaltPlistStore, manager: GestaltManager, jumpToSiriLineOnOpen: Int? = nil) {
         self.store = store
         self.manager = manager
@@ -716,10 +613,6 @@ struct MobileGestaltPlistEditorView: View {
             findBar
             Divider()
             FindableTextEditor(text: $editedText, jumpToLine: $jumpToLine, jumpToSiriCharLine: $jumpToSiriCharLine, findRequest: $findRequest, matchInfo: $matchInfo, focusRequest: $focusEditor)
-                // A scrolling UITextView reports no intrinsic
-                // height, so without this the editor can collapse
-                // to a strip with nothing to tap — the fill makes
-                // the whole page below the find bar typable.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 4)
             footerBar
@@ -835,13 +728,6 @@ struct MobileGestaltPlistEditorView: View {
                 }
                 Spacer(minLength: 0)
             }
-            // One-letter flip: changes only the Siri letter on
-            // the Siri line ('A' -> 'g' turns the patch on, 'g'
-            // -> 'A' turns it off) and selects it, so the user
-            // sees exactly the one character that changed —
-            // no whole-line paste needed. Nothing is written
-            // until Save, and Save still refuses anything but
-            // a CacheData-only change.
             if let line = store.siriLine {
                 HStack(spacing: 8) {
                     Button(wtLang.tr("Flip the Siri letter")) {
@@ -876,15 +762,6 @@ struct MobileGestaltPlistEditorView: View {
         findRequest = FindRequest(query: findText, direction: direction, nonce: UUID())
     }
 
-    /// Flips only the one Siri letter on the Siri line: 'A'
-    /// becomes 'g' (patch on), 'g' becomes 'A' (patch off).
-    /// The letter is the 30th character of the line's content
-    /// (same offset selectSiriChar uses); leading whitespace
-    /// is preserved. Any other letter leaves the text
-    /// untouched and says so — the user then checks the line
-    /// instead of saving a wrong edit. Only the in-memory
-    /// text changes here; Save still validates (CacheData
-    /// only, pristine backup first) before writing.
     private func flipSiriLetter(line: Int) {
         var lines = editedText.components(separatedBy: "\n")
         guard line >= 1, line <= lines.count else {
@@ -915,19 +792,12 @@ struct MobileGestaltPlistEditorView: View {
         newContent.replaceSubrange(idx...idx, with: String(replacement))
         lines[line - 1] = String(lineText.prefix(leading)) + newContent
         editedText = lines.joined(separator: "\n")
-        // Show the flipped letter, selected, like "Jump to
-        // Siri line" does — the user sees exactly the one
-        // character that changed.
         jumpToSiriCharLine = line
     }
 }
 
 // MARK: - Siri guide card (New UI) + menu row
 
-/// The Siri AI Cache Patch card, manual now: no toggle (the
-/// automatic pattern is ambiguous on some devices), just the
-/// current state, the Read Tutorial steps, and a button into
-/// the Mobile Gestalt.plist viewer.
 struct SiriGuideCard: View {
     @ObservedObject var manager: GestaltManager
     @EnvironmentObject private var wtLang: WTLangStore
@@ -1003,14 +873,6 @@ struct SiriGuideCard: View {
     }
 }
 
-/// The "Add Silent Icon to Status Bar" guide card (New UI).
-/// GUIDE ONLY — there is no toggle, no automatic patch and
-/// no MobileGestalt key for this: the silent icon is added by
-/// hand in the Mobile Gestalt.plist text editor, one
-/// character on line 101 (E -> A), exactly like the Siri AI
-/// Cache Patch guide. English only, by the user's order —
-/// no WTLang keys: the plist editor stays English, like
-/// CacheExtra.
 struct SilentIconGuideCard: View {
     @ObservedObject var manager: GestaltManager
     @State private var expanded = false

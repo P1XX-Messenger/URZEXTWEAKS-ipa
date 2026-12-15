@@ -3,29 +3,8 @@ import Combine
 import Darwin
 
 // MARK: - Splash Ad Cache Lock
-//
-// Finds the folders ad SDKs use to cache splash (launch)
-// ads, empties them, and locks them read-only so the app
-// cannot rebuild its splash-ad cache: the folder is chmod
-// 0555 with a 0-byte sentinel file inside (chmod 0444).
-// Single config files are truncated to a minimal valid
-// empty payload and chmod 0444. A bare 0555 folder without
-// a sentinel is a "Weak Lock" — one tap hardens it.
-//
-// This is NOT an adblock: locking only stops ad assets
-// landing on disk. Ads downloaded live over the network
-// when the app opens can still appear.
-//
 // Mechanism reference: Erosion-CN (Kianuni), GPLv3 —
-// AdCacheBlockerView.swift. This file is an original
-// implementation of the same mechanism for WorkTweaks
 // (AGPL-3.0); see License & Credits. It reuses only the
-// app's existing discovery/grant primitives
-// (AppDataManager, wtPathleakChildren,
-// wtContainerIdentifier, consumeExtension) and writes
-// nothing outside third-party app containers — never
-// SystemGroup, Gestalt, daemon, bundle, or container
-// roots, and never Documents as a whole.
 
 /// One ad-cache folder or config file that can be locked.
 struct AdLockTarget: Identifiable {
@@ -420,9 +399,6 @@ final class AdCacheBlocker: ObservableObject {
         }
     }
 
-    /// A newly whitelisted target is restored writable right
-    /// away (sentinel removed) — whitelisting is a rescue,
-    /// not just a skip for Lock All.
     private func restoreWhitelistedTargets() {
         let toRestore = targets.filter { $0.isWhitelisted && $0.isLocked }
         guard !toRestore.isEmpty else { return }
@@ -814,9 +790,6 @@ final class AdCacheBlocker: ObservableObject {
         }
     }
 
-    /// The whole lock/unlock operation for one target:
-    /// grant container + target, check the safety policy,
-    /// then apply the folder or single-file lock.
     private static func applyLock(target: AdLockTarget, locked: Bool) -> (ok: Bool, mode: Int, error: String?) {
         let targetPath = target.url.path
         let containerHandle = consumeExtension(target.containerPath)
@@ -846,11 +819,6 @@ final class AdCacheBlocker: ObservableObject {
         }
     }
 
-    /// Folder lock: chmod 0755, purge contents safely, put a
-    /// 0-byte sentinel inside (0444), chmod the folder 0555,
-    /// then lstat-verify the mode is exactly 0555. Unlock
-    /// reverses it: chmod 0755, sentinel back to 0644 and
-    /// unlinked.
     private static func applyDirectorySentinelLock(
         targetPath: String,
         locked: Bool,
@@ -907,10 +875,6 @@ final class AdCacheBlocker: ObservableObject {
         }
     }
 
-    /// Single-file lock: chmod 0644, truncate and write a
-    /// minimal valid empty payload ({} for JSON, empty plist
-    /// XML for .plist) with F_FULLFSYNC, chmod 0444, verify.
-    /// Unlock restores 0644.
     private static func applySingleFileReadOnlyLock(
         targetURL: URL,
         locked: Bool,
@@ -970,9 +934,6 @@ final class AdCacheBlocker: ObservableObject {
         }
     }
 
-    /// Empties all entries inside dirPath via POSIX
-    /// lstat/unlink/rmdir, without removing dirPath itself
-    /// and without ever following a symlink.
     private static func purgeDirectoryContentsSafely(atPath dirPath: String) {
         guard let dir = opendir(dirPath) else { return }
         defer { closedir(dir) }
@@ -1087,14 +1048,6 @@ final class AdCacheBlocker: ObservableObject {
 
     // MARK: - Safety policy
 
-    /// chmod is only ever used on third-party app subpaths:
-    /// owner must be "mobile", symlinks rejected, and the
-    /// path must sit at least two components below an app
-    /// container or App Group root (never the root itself),
-    /// or inside this app's own Documents. SystemGroup,
-    /// Gestalt, daemon, bundle, and system paths are
-    /// forbidden. Both the standardized path and the
-    /// symlink-resolved path must pass.
     static func canSafelyModifyPermissions(path: String) -> Bool {
         guard ownerName(atPath: path) == "mobile" else { return false }
         var st = stat()
@@ -1144,9 +1097,6 @@ final class AdCacheBlocker: ObservableObject {
         (try? FileManager.default.attributesOfItem(atPath: path)[.ownerAccountName] as? String) ?? nil
     }
 
-    /// Standardized path with the /private mount prefix
-    /// stripped, so /private/var/... and /var/... compare
-    /// the same.
     static func normalizedPath(_ path: String) -> String {
         var p = (path as NSString).standardizingPath
         if p.hasPrefix("/private/") {

@@ -2,48 +2,11 @@ import Foundation
 import UIKit
 
 // MARK: - Save Vault
-//
-// Two ways to keep an app's user data across a sideload
-// reinstall (the 7-day free certificate), built on the
 // APFS-vault idea from yangokok886/WCMigrate (see License &
-// Credits) and the ZIP backup shape Erosion-CN uses —
-// original Swift code written for WorkTweaks, following the
-// user's written spec where it differs from Erosion (notably
-// the ZIP scope: Documents + Preferences + Application
-// Support, not Documents + Preferences only).
-//
-// 1. APFS staging vault (zero-space swap): the target's
-//    Documents, Library/Application Support and
-//    Library/Preferences (never Caches) are cloned with
-//    clonefile() into this app's own Documents/APFSStagingVault.
-//    The source is never moved or deleted ("Copy-Never-Move").
-//    After reinstall, the target container is found again by
-//    bundle id (never the old container UUID), and the restore
-//    swaps atomically with a .bak rollback.
-// 2. ZIP save backup: the same three subdirectories are copied
-//    into staging and zipped to <bundleID>__<date>.zip. Restore
-//    merges in place (no rollback, unlike the APFS path).
-//
-// The staging vault lives in this app's Documents and does NOT
-// survive uninstalling WorkTweaks. The screen is kept awake
-// during stage/restore. Every step logs with a [Vault] prefix.
-//
-// Guards (Erosion's five layers, adapted): (1) cert gate — the
-// target's embedded.mobileprovision ExpirationDate, warn if
-// < 24 h or expired; (2) WAL-lock scan — *-wal files modified
-// within 10 s block staging/restore ("close the target app
-// first"); (3) WeChat detection — 32-hex MD5 account dirs in
-// Documents; (4) manifest.json — a stage is only "verified"
-// if cloned item + file counts match the source exactly, else
-// the partial snapshot is deleted; (5) atomic restore with
-// .bak rollback (see performRestore).
 
 @_silgen_name("clonefile")
 func wt_clonefile(_ src: UnsafePointer<CChar>, _ dst: UnsafePointer<CChar>, _ flags: UInt32) -> Int32
 
-/// One staged snapshot's record. Written as manifest.json
-/// inside the snapshot folder; a snapshot is only trusted
-/// when the vault on disk matches these counts exactly.
 struct SaveVaultManifest: Codable {
     let version: Int
     let sourceBundleID: String
@@ -72,9 +35,6 @@ enum SaveVaultCertState {
     case unknown
 }
 
-/// Failure payload for the vault's Result completions
-/// (Swift's Result requires Failure: Error, and a bare
-/// String does not conform).
 struct VaultError: Error {
     let message: String
 }
@@ -145,10 +105,6 @@ final class SaveVaultManager {
         String(cString: strerror(errno))
     }
 
-    /// Count a tree: items = every entry (files, dirs,
-    /// symlinks), files = regular files only, bytes = sum of
-    /// regular-file sizes. Symlinked directories are never
-    /// descended into.
     static func countTree(atPath path: String) -> SaveVaultCounts {
         var counts = SaveVaultCounts()
         guard let enumerator = FileManager.default.enumerator(
@@ -193,10 +149,6 @@ final class SaveVaultManager {
 
     // MARK: WAL-lock scan
 
-    /// True when a *-wal / *.sqlite-wal / *.db-wal file under
-    /// Documents or Library (depth <= 4) was modified within
-    /// the last 10 seconds — the target app is still writing
-    /// and its database would stage torn. Hard block.
     static func activeWALFiles(containerPath: String) -> [String] {
         var found: [String] = []
         let now = Date().timeIntervalSince1970
@@ -233,10 +185,6 @@ final class SaveVaultManager {
 
     // MARK: Cert gate
 
-    /// The target app's bundle container, found by bundle id
-    /// via a pathleak scan of the Bundle root. Cached for the
-    /// session — the scan is slow and the bundle list barely
-    /// changes. Nil when it cannot be resolved.
     private static var bundleScanCache: [String: String]?
     private static var bundleScanRunning = false
 
@@ -258,10 +206,6 @@ final class SaveVaultManager {
         return map[bundleID]
     }
 
-    /// ExpirationDate from an app bundle's
-    /// embedded.mobileprovision (CMS blob with an XML plist
-    /// inside, same extraction as the signed-entitlements
-    /// reader). Nil when it cannot be read.
     static func certExpiration(bundlePath: String) -> Date? {
         let url = URL(fileURLWithPath: bundlePath)
             .appendingPathComponent("embedded.mobileprovision")
@@ -291,10 +235,6 @@ final class SaveVaultManager {
 
     // MARK: WeChat detection
 
-    /// WeChat keeps one 32-hex MD5 directory per account
-    /// under Documents. A count > 0 means the target is
-    /// WeChat (or a WeChat-like layout) — shown to the user,
-    /// never used to block.
     static func weChatAccountCount(containerPath: String) -> Int {
         let docs = (containerPath as NSString).appendingPathComponent("Documents")
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: docs) else { return 0 }
@@ -306,9 +246,6 @@ final class SaveVaultManager {
 
     // MARK: Clone (APFS CoW)
 
-    /// Clone one file with clonefile(). Returns false when
-    /// the filesystem refuses (e.g. not APFS) — the caller
-    /// falls back to a plain copy.
     @discardableResult
     static func cloneFile(src: String, dst: String) -> Bool {
         src.withCString { s in
@@ -318,21 +255,10 @@ final class SaveVaultManager {
         }
     }
 
-    /// Clone one tree: whole-tree clonefile() first; on
-    /// failure, per-entry fallback (dir recursion, per-file
-    /// clonefile, symlink via CLONE_NOFOLLOW or
-    /// readlink+symlink); final fallback FileManager.copyItem.
-    /// Dirs are created writable first so 0555 sources still
-    /// clone; the source mode is restored on the clone after.
-    /// Returns false only when an entry could not be copied
-    /// by any method.
     @discardableResult
     static func cloneTree(src: String, dst: String) -> Bool {
         let fm = FileManager.default
         if cloneFile(src: src, dst: dst) {
-            // Whole-tree clone: restore source modes on the
-            // clone so a 0555 source does not leave a 0555
-            // vault behind.
             restoreModes(src: src, dst: dst)
             return true
         }
@@ -391,9 +317,6 @@ final class SaveVaultManager {
         return true
     }
 
-    /// Copy the source mode bits (permissions only) onto the
-    /// clone, one path at a time. Best effort — a failure is
-    /// logged, never fatal.
     private static func restoreMode(src: String, dst: String) {
         var st = stat()
         guard lstat(src, &st) == 0 else { return }
@@ -455,10 +378,6 @@ extension SaveVaultManager {
 
     // MARK: Stage (APFS)
 
-    /// Stage one app's user data into the vault. Runs on a
-    /// background queue; the completion reports the manifest
-    /// on success, or an honest error message. A failed stage
-    /// deletes its partial snapshot.
     func stage(container: AppContainer, completion: @escaping (Result<SaveVaultManifest, VaultError>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             DispatchQueue.main.sync { UIApplication.shared.isIdleTimerDisabled = true }
@@ -483,10 +402,6 @@ extension SaveVaultManager {
         guard let root = Self.vaultRoot, let snapDir = Self.snapshotDir(bundleID: bundleID) else {
             return .failure(VaultError(message: "The vault folder inside this app's Documents could not be created."))
         }
-        // Guard 1: cert gate (informational at stage time —
-        // the expiry is recorded in the manifest). Runs before
-        // the grant — the bundle scan is slow and needs no
-        // grant on the target container.
         let certExpires: String?
         switch Self.certState(forBundleID: bundleID) {
         case .ok(let date), .expiringSoon(let date), .expired(let date):
@@ -584,10 +499,6 @@ extension SaveVaultManager {
 
     // MARK: Restore (APFS)
 
-    /// Restore a staged snapshot into the app's current
-    /// container (found by bundle id). Atomic swap with .bak
-    /// rollback; the vault copy is kept. Runs on a background
-    /// queue.
     func restore(manifest: SaveVaultManifest, targetBundleID: String? = nil, completion: @escaping (Result<String, VaultError>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             DispatchQueue.main.sync { UIApplication.shared.isIdleTimerDisabled = true }
@@ -621,20 +532,12 @@ extension SaveVaultManager {
             return .failure(VaultError(message: "The vault copy no longer matches its manifest (\(vaultCounts.files) of \(manifest.fileCount) files) — restore refused so a partial restore cannot happen."))
         }
 
-        // Target resolution by bundle id, never the old UUID.
-        // The caller may pass a different target bundle id
-        // (e.g. com.tencent.wx for a com.tencent.xin stage) —
-        // the cross-bundle adapt below renames the Preferences
-        // plist to match.
         DispatchQueue.main.sync { AppDataManager.shared.scanIfNeeded() }
         guard let target = AppDataManager.shared.containers.first(where: { $0.bundleID == targetBundleID }) else {
             return .failure(VaultError(message: "\(targetBundleID) is not installed (or has not been opened once since reinstall). Install it, open it once, close it, then restore."))
         }
         let targetPath = target.path
 
-        // A leftover .bak without a live Documents means a
-        // previous restore was interrupted — abort, do not
-        // guess which side is good.
         let docsBak = (targetPath as NSString).appendingPathComponent("Documents.worktweaks_pre_restore_bak")
         let docsLive = (targetPath as NSString).appendingPathComponent("Documents")
         if fm.fileExists(atPath: docsBak) && !fm.fileExists(atPath: docsLive) {
@@ -711,9 +614,6 @@ extension SaveVaultManager {
             return .failure(VaultError(message: "Restore failed and was rolled back from the backup: \(error) The target is back to its pre-restore state."))
         }
 
-        // Cross-bundle-ID adapt: WeChat-style renames
-        // (com.tencent.xin -> com.tencent.wx) keep the user's
-        // settings under the installed app's id.
         if manifest.sourceBundleID != target.bundleID {
             let prefsDir = (targetPath as NSString).appendingPathComponent("Library/Preferences")
             let sourcePlist = (prefsDir as NSString).appendingPathComponent(manifest.sourceBundleID + ".plist")
@@ -759,14 +659,6 @@ extension SaveVaultManager {
 extension SaveVaultManager {
     // MARK: ZIP backup
 
-    /// ZIP backup (user spec: Documents + Preferences +
-    /// Application Support — wider than Erosion's Documents +
-    /// Preferences only). Copies the three subdirectories
-    /// into staging first (transient double space — for very
-    /// large apps the APFS vault is the better path), then
-    /// streams a stored (uncompressed) ZIP to this app's
-    /// Documents/SaveVaultBackups/<bundleID>__<date>.zip with
-    /// a BackupManifest.plist at the zip root.
     func zipBackup(container: AppContainer, completion: @escaping (Result<URL, VaultError>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = self.performZipBackup(container: container)
@@ -852,9 +744,6 @@ extension SaveVaultManager {
         let zipName = "\(bundleID)__\(formatter.string(from: Date())).zip"
         let zipURL = outRoot.appendingPathComponent(zipName)
 
-        // Collect the entry list (files + empty dirs), then
-        // stream the zip — nothing larger than one file's
-        // 64 KB chunk is ever held in memory.
         var entries: [String] = []
         collectZipEntries(dir: staging.path, base: staging.path, into: &entries)
         let writer = VaultZipWriter(url: zipURL)
@@ -905,12 +794,6 @@ extension SaveVaultManager {
 
     // MARK: ZIP restore
 
-    /// Restore a ZIP backup picked with the file importer.
-    /// Zip-Slip guards: absolute paths, "..", and resolved
-    /// paths escaping the target are rejected whole. Merge in
-    /// place — files written atomically, never overwriting a
-    /// symlink in the destination. No rollback (unlike the
-    /// APFS path). Protected bundle ids are blocked.
     func zipRestore(zipURL: URL, completion: @escaping (Result<String, VaultError>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = self.performZipRestore(zipURL: zipURL)
@@ -1010,12 +893,6 @@ extension SaveVaultManager {
 }
 
 // MARK: - Streaming stored ZIP writer
-//
-// Minimal ZIP writer: STORE (no compression), data
-// descriptors (flag bit 3) so file data streams in 64 KB
-// chunks without a pre-pass for CRC/sizes, central directory
-// at the end. One file at a time is ever in memory. Files
-// >= 4 GB are refused (ZIP32 limit).
 
 private final class VaultZipWriter {
     private let url: URL

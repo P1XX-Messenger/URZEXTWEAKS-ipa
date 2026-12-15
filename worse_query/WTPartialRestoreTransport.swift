@@ -3,68 +3,8 @@ import Network
 import Security
 
 // MARK: - Pure-Swift partial-restore transport (fix round 8, item 1)
-//
 // Ported from WorkSlop-Mobile-New (adnan120hz/WorkSlop-Mobile-New,
 // AGPL-3.0) — WorkSlop/RestoreEngine/LockdownClient.swift,
-// MobileBackup2Client.swift, DeviceTransport.swift and the
-// withIOWatchdog helper in RestoreEngine.swift. The port
-// replaces the equivalent parts of WorkTweaks' Rust-FFI
-// partial-restore path (al_restore_start / al_device_udid):
-// the transport, the UDID/device-ID handling and the
-// mobilebackup2 restore call are now pure Swift (CFStream +
-// Network.framework), so a failure inside them is visible in
-// the app Log line by line instead of dying silently inside
-// the FFI.
-//
-// What is KEPT from WorkTweaks (not replaced):
-//   * MinimalBackupBuilder / WebClipBackupBuilder — the
-//     Manifest.db + <aa>/<fileID> blob machinery. WorkSlop
-//     synthesizes a legacy Manifest.mbdb backup instead; this
-//     port does NOT do that. The device-requested paths are
-//     resolved onto the <UDID>-edited dir by the resolver in
-//     WTPartialRestoreTransport (the same remap the Rust
-//     restore delegate does: "<UDID>/Manifest.db" and
-//     "<UDID>/<fileID>" are served from the -edited dir).
-//   * The restore options — WorkSlop's partial flags
-//     (RestoreShouldReboot=false, RestoreDontCopyBackup=true,
-//     RestorePreserveSettings=true, RestoreSystemFiles=true,
-//     RemoveItemsNotRestored=false) are the same values the
-//     old PartialRestoreOptions.json() sent (that enum was
-//     deleted in this round; the flags now live in
-//     WTBackup2Client.runPartialRestore, with the full
-//     rationale in its doc comment), so no flag changed here.
-//   * The pairing file (PairingStore / PairingController),
-//     the transport gate (TransportGate / VPNTunnelStatus)
-//     and the manual-restart rule (no auto-reboot).
-//
-// What DIFFERS from WorkSlop (deliberate, logged in the
-// report too):
-//   * Dial host: WorkSlop's LockdownClient and
-//     MobileBackup2Client dial 127.0.0.1 only. This port
-//     dials 10.7.0.1 FIRST (the gateway the Rust transport
-//     and the user's working tunnel use — the user's
-//     screenshots show the tunnel up at 10.7.1.1), then
-//     127.0.0.1 as a fallback. Each attempt is logged, so
-//     the next device test shows which route answers.
-//     Keeping the same target isolates the implementation
-//     (Rust vs Swift) as the variable, not the route.
-//   * Client label is "WorkTweaks", not "WorkSlop".
-//   * Only the partial-restore surface is ported: no full
-//     backup pull, no full restore, no reboot. runBackup /
-//     runRestore / rebootDevice / waitForDeviceOnline are
-//     NOT here — WorkTweaks already owns the full-backup
-//     engine (FullBackupManager, Rust FFI).
-//   * DLMessageCopyItem is answered (WorkSlop defines the
-//     handler but neither of its restore switches calls
-//     it — an unanswered CopyItem would throw).
-//   * Every step logs through the `log` closure (default:
-//     print with a [WTTransport] prefix, which is the app
-//     Log). The UDID value itself is NEVER logged.
-//
-// Device-test status (honest): WorkSlop's own header says
-// its wire exchange has "zero device tests so far", and this
-// port is likewise untested on a real device. Test phone
-// only, never the main phone.
 
 // MARK: - Errors
 
@@ -94,10 +34,6 @@ enum WTTransportError: Error, LocalizedError, Sendable {
     }
 }
 
-/// Log sink for the transport. The default prints with the
-/// [WTTransport] prefix — print IS the app Log (Console
-/// captures stdout into WorkTweaks.log). Runners pass their
-/// own log closure so lines carry the menu's prefix instead.
 typealias WTTransportLog = @Sendable (String) -> Void
 
 nonisolated func wtTransportDefaultLog(_ line: String) {
@@ -121,11 +57,6 @@ final class WTIOActivity: @unchecked Sendable {
     }
 }
 
-/// Runs one transport call under a stall watchdog (300s): every
-/// progress tick proves the device alive. If the device goes
-/// quiet mid-transfer, `onStall` runs (it must unblock the hung
-/// socket — without it the body would never finish) and the
-/// call fails as a stall instead of hanging forever.
 nonisolated func wtWithIOWatchdog<T>(
     operation: String,
     stallSeconds: TimeInterval = 300,
@@ -226,9 +157,6 @@ private enum WTPKCS12 {
     static let oidX509Certificate = [1, 2, 840, 113549, 1, 9, 22, 1]
     static let oidRSAEncryption = [1, 2, 840, 113549, 1, 1, 1]
 
-    /// Builds an unencrypted, MAC-less PFX holding one private key
-    /// (PKCS#8) and one certificate. SecPKCS12Import accepts this shape.
-    /// Non-isolated: pure DER computation, no shared state.
     nonisolated static func build(keyPKCS8: Data, certDER: Data) -> Data {
         let keyBag = WTDer.sequence([
             WTDer.oid(oidKeyBag),
@@ -382,9 +310,6 @@ private final class WTStreamSocket: @unchecked Sendable {
         }
     }
 
-    /// STARTTLS on the live connection (Apple-documented upgrade path).
-    /// No device-certificate validation — matches libimobiledevice's
-    /// ssl_verify_callback which unconditionally returns 1 (idevice.c).
     func upgradeToTLS(identity: SecIdentity) async throws {
         try await onIO {
             guard let r = self.readStream, let w = self.writeStream else {
@@ -392,12 +317,6 @@ private final class WTStreamSocket: @unchecked Sendable {
             }
             let settings: [CFString: Any] = [
                 kCFStreamSSLPeerName: kCFNull,
-                // UNVERIFIED: client identity delivery via the CFStream
-                // certificate array. libimobiledevice presents
-                // RootCertificate+RootPrivateKey through OpenSSL
-                // (idevice_connection_enable_ssl); whether lockdownd on
-                // iOS 17+ accepts the identity delivered this way is not
-                // verifiable without a device.
                 kCFStreamSSLCertificates: [identity] as CFArray,
             ]
             guard CFReadStreamSetProperty(r, CFStreamPropertyKey(rawValue: kCFStreamPropertySSLSettings), settings as CFDictionary),
@@ -421,10 +340,6 @@ private final class WTStreamSocket: @unchecked Sendable {
 
 // MARK: - Pairing identity (from WorkSlop LockdownClient.swift, WorkTweaks paths)
 
-/// The pairing record as stored by the app — format-agnostic (classic
-/// idevicepair lockdown records AND iOS 17+ RemotePairing records).
-/// @unchecked Sendable: all properties are `let` (immutable after init);
-/// the record dict is only ever read, never mutated in place.
 struct WTPairingIdentity: @unchecked Sendable {
     /// Verbatim record dict, for the PairRecord request field.
     let record: [String: Any]
@@ -434,9 +349,6 @@ struct WTPairingIdentity: @unchecked Sendable {
     let escrowBag: Data?
     let rootCertDER: Data?
     let rootKeyDER: Data?
-    /// True when the record carries no certificate material
-    /// (RemotePairing shape: identifier/private_key/public_key/alt_irk).
-    /// Non-isolated: pure read of one `let`.
     nonisolated var isRemotePairing: Bool { rootCertDER == nil }
 
     init?(record: [String: Any]) {
@@ -444,10 +356,6 @@ struct WTPairingIdentity: @unchecked Sendable {
         if let h = record["HostID"] as? String, !h.isEmpty {
             hostID = h
         } else if let h = record["identifier"] as? String, !h.isEmpty {
-            // UNVERIFIED: for RemotePairing records the "identifier" is
-            // assumed to play the HostID role in ValidatePair/StartSession.
-            // Not verifiable from libimobiledevice (no RemotePairing code);
-            // needs device testing.
             hostID = h
         } else {
             return nil
@@ -463,10 +371,6 @@ struct WTPairingIdentity: @unchecked Sendable {
         } else { rootKeyDER = nil }
     }
 
-    /// Public parts for ValidatePair/Pair. Mirrors lockdownd_do_pair
-    /// stripping RootPrivateKey/HostPrivateKey — and extends the same
-    /// principle to the RemotePairing "private_key": private key material
-    /// is never sent to the device.
     var publicRecord: [String: Any] {
         var r = record
         r.removeValue(forKey: "RootPrivateKey")
@@ -475,12 +379,6 @@ struct WTPairingIdentity: @unchecked Sendable {
         return r
     }
 
-    /// Loads WorkTweaks' pairing file. A strengthened legacy
-    /// record wins when one exists: it carries the certificates
-    /// the TLS session needs. Otherwise the canonical file
-    /// (worktweaks_pairing.plist, falling back to
-    /// airlift_pairing.plist — the same path the Rust FFI uses
-    /// via PairingController.pairingFilePath()).
     static func load() -> WTPairingIdentity? {
         if let legacy = loadLegacy() { return legacy }
         let path = PairingController.pairingFilePath()
@@ -492,21 +390,11 @@ struct WTPairingIdentity: @unchecked Sendable {
         return WTPairingIdentity(record: dict)
     }
 
-    /// Path of a strengthened legacy record (Documents), when one
-    /// was minted by the old Strengthen flow (deleted 2026-12-10 —
-    /// the fresh engine no longer needs certificates). Kept so
-    /// loadLegacy() still compiles: the OLD transport (Disable
-    /// Dynamic Island) still prefers a legacy record when one exists.
     nonisolated static var legacyPairingFilePath: String {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
             .appendingPathComponent("worktweaks_pairing_legacy.plist").path
     }
 
-    /// Loads the strengthened legacy record
-    /// (worktweaks_pairing_legacy.plist) when one exists and is a
-    /// real legacy record (carries certificate material). Returns
-    /// nil for a missing, unreadable, or RemotePairing-shaped
-    /// file, so load() falls back to the canonical file.
     static func loadLegacy() -> WTPairingIdentity? {
         let path = legacyPairingFilePath
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
@@ -522,15 +410,6 @@ struct WTPairingIdentity: @unchecked Sendable {
 
 // MARK: - Lockdown client (from WorkSlop LockdownClient.swift)
 
-/// Speaks the lockdown protocol to the device's own lockdownd
-/// through the loopback tunnel. One client = one TCP connection
-/// = one session.
-///
-/// Adaptation: WorkSlop dials 127.0.0.1:62078 only. This port
-/// dials 10.7.0.1:62078 first (the gateway the Rust transport
-/// and the working tunnel use), then 127.0.0.1:62078 — the
-/// transport tries both in order. The host is therefore a
-/// parameter here, not a constant.
 actor WTLockdownClient {
     static let port = 62078
     private static let label = "WorkTweaks"
@@ -588,9 +467,6 @@ actor WTLockdownClient {
         return dict
     }
 
-    /// One request/response round trip with lockdown_check_result semantics
-    /// (lockdown.c): the device must echo "Request"; an "Error" key fails;
-    /// "Result"=="Success" (or missing Result with no Error on iOS 5+) passes.
     func transact(_ dict: [String: Any], expect verb: String) async throws -> [String: Any] {
         var d = dict
         d["Label"] = Self.label
@@ -649,10 +525,6 @@ actor WTLockdownClient {
         return (r["SessionID"] as? String ?? "", r["EnableSessionSSL"] as? Bool ?? false)
     }
 
-    /// lockdownd_do_start_service → (Port, EnableServiceSSL).
-    /// EscrowBag is attached when the record carries one
-    /// (lockdownd_build_start_service_request, send_escrow_bag=1 as used
-    /// by idevicebackup2 for com.apple.mobilebackup2).
     func startService(_ name: String, escrowBag: Data?) async throws -> (port: UInt16, sslEnabled: Bool) {
         var d: [String: Any] = ["Request": "StartService", "Service": name]
         if let bag = escrowBag { d["EscrowBag"] = bag }
@@ -689,13 +561,6 @@ actor WTLockdownClient {
     /// Builds the TLS client identity (RootCertificate+RootPrivateKey, as
     /// idevice_connection_enable_ssl does with OpenSSL).
     private func makeTLSIdentity(from identity: WTPairingIdentity) throws -> SecIdentity {
-        // RemotePairing records carry no certificate material, so there is
-        // no TLS client identity to build from them. libimobiledevice has no
-        // RemotePairing TLS code to verify against; the correct client-auth
-        // mechanism for such records on iOS 17+ needs device testing.
-        // Refusing loudly instead of guessing — and telling the user the
-        // concrete workaround (a legacy lockdown pairing file, exportable
-        // with idevicepair/Jitterbug on a computer).
         guard let certDER = identity.rootCertDER, let keyPKCS8 = identity.rootKeyDER else {
             throw WTTransportError.message(
                 "The pairing file is an iOS 17+ RemotePairing record " +
@@ -714,9 +579,6 @@ actor WTLockdownClient {
         else {
             throw WTTransportError.message("SecPKCS12Import failed: \(status)")
         }
-        // Read the identity out at the CF level (no Swift downcast): the
-        // import dictionary is documented to hold a SecIdentity under
-        // kSecImportItemIdentity, and the type ID is verified before use.
         let rawDict = CFArrayGetValueAtIndex(cfItems, 0)!
         let dict = Unmanaged<CFDictionary>.fromOpaque(rawDict).takeUnretainedValue()
         let keyPtr = Unmanaged.passUnretained(kSecImportItemIdentity).toOpaque()
@@ -737,16 +599,6 @@ actor WTLockdownClient {
 }
 
 // MARK: - mobilebackup2 client (from WorkSlop MobileBackup2Client.swift)
-//
-// Verified against libimobiledevice: envelope + version exchange
-// (device_link_service.c), Hello + requests (mobilebackup2.c),
-// backup/restore DLMessage loop + raw file transfer
-// (tools/idevicebackup2.c). Framing: 4-byte big-endian length +
-// plist bytes; DL messages are sent BINARY.
-//
-// Only the partial-restore surface is ported (runPartialRestore
-// + the DL plumbing it needs). runBackup / runRestore are NOT
-// here — WorkTweaks owns the full-backup engine already.
 
 /// File-transfer markers — idevicebackup2.c
 private enum WTMB2FileCode: UInt8 {
@@ -756,12 +608,6 @@ private enum WTMB2FileCode: UInt8 {
     case fileData = 0x0C
 }
 
-/// All NWConnection access is funneled through one serial queue; the
-/// class is @unchecked Sendable on that basis.
-/// Lock-guarded once-flag for continuation-resume guards: the
-/// stateUpdateHandler closure runs on the connection queue, so a
-/// plain captured `var` is "captured var in concurrently-executing
-/// code" (an error in Swift 6 mode). Non-isolated: lock-guarded.
 private final class WTOnceFlag: @unchecked Sendable {
     private let lock = NSLock()
     private var taken = false
@@ -857,9 +703,6 @@ final actor WTBackup2Client {
 
     private let conn: WTFramedConnection
     private var isCancelled: @Sendable () -> Bool = { false }
-    /// The device-dir name the device uses in requested paths
-    /// (the plain UDID, e.g. "<UDID>/Manifest.db"). Device paths
-    /// are mapped onto the edited dir by stripping this prefix.
     private let deviceDirName: String
 
     init(host: String, port: UInt16, deviceDirName: String) {
@@ -871,10 +714,6 @@ final actor WTBackup2Client {
         isCancelled = flag
     }
 
-    /// Strips the "<UDID>/" device-dir prefix (or the
-    /// "<UDID>-edited/" prefix, if the device ever asks for it)
-    /// from a device-requested path, yielding the path inside
-    /// the edited dir. "" means the edited dir itself.
     private func mapDevicePath(_ path: String) -> String {
         if path == deviceDirName { return "" }
         if path.hasPrefix(deviceDirName + "/") {
@@ -1010,44 +849,6 @@ final actor WTBackup2Client {
 
     // MARK: - partial restore push (host → device, iOS 16–26 sparse method)
 
-    /// Sends "Restore" for the WorkTweaks minimal backup
-    /// (Manifest.db + <aa>/<fileID> blobs in the edited dir).
-    /// Options are WorkSlop's partial path (GoldenNugget-mobile's
-    /// partial path: reboot=false, system_files=true) — no wipe,
-    /// no reboot — the device writes the listed system files
-    /// in place. Identical values to the full restore's
-    /// options, and to Nugget's perform_restore (restore/
-    /// __init__.py: system=True, reboot=False, copy=False)
-    /// via pymobiledevice3's mb.restore():
-    ///
-    ///   RestoreSystemFiles: true — REQUIRED. With system
-    ///     files off the device skips system domains, and
-    ///     both target domains (DatabaseDomain,
-    ///     ManagedPreferencesDomain) are system domains.
-    ///     Nugget's perform_restore always passes
-    ///     system=True for the same reason.
-    ///   RestoreShouldReboot: false — no auto-reboot. The
-    ///     restore finishes while the iPhone is still on,
-    ///     so the VPN tunnel survives it; the user restarts
-    ///     manually afterwards (v80 no-reboot build).
-    ///   RestoreDontCopyBackup: true — the device must not
-    ///     copy the backup aside first (the minimal backup
-    ///     is rebuilt on every run anyway; a copy would only
-    ///     burn time and disk on the phone).
-    ///   RestorePreserveSettings: true — same as the full
-    ///     restore; a one-file restore must not wipe settings.
-    ///   RemoveItemsNotRestored: false — a minimal backup
-    ///     lists ONE file (or a handful); removing everything
-    ///     not in it would be a wipe. This flag must stay false.
-    ///
-    /// `backupRoot` is the EDITED dir itself (not its parent):
-    /// device paths are mapped onto it by stripping the
-    /// "<UDID>/" prefix, and blobs resolve through `resolver`.
-    ///
-    /// Returns (deviceConfirmed, servedFiles). deviceConfirmed is the
-    /// device's own DLMessageProcessMessage ErrorCode==0; servedFiles
-    /// counts files the device actually pulled, so a confirmed-but-empty
-    /// restore can't be mistaken for a delivered one.
     func runPartialRestore(targetID: String, sourceID: String, password: String?,
                            from backupRoot: URL,
                            resolver: @Sendable @escaping (String) -> URL? = { _ in nil },
@@ -1056,9 +857,6 @@ final actor WTBackup2Client {
     {
         var options: [String: Any] = [
             "RestoreShouldReboot": false,
-            // Desktop sparse restore parity (perform_restore: copy=False
-            // → RestoreDontCopyBackup=True): the device streams payloads
-            // on demand instead of copying the synthetic backup locally.
             "RestoreDontCopyBackup": true,
             "RestorePreserveSettings": true,
             "RestoreSystemFiles": true,
@@ -1112,9 +910,6 @@ final actor WTBackup2Client {
                 }
                 try await handleRemove(mappedRemove, base: backupRoot)
             case "DLMessageCopyItem":
-                // WorkSlop defines handleCopyItem but neither of its
-                // restore switches calls it — an unanswered CopyItem
-                // would throw. Answer it here instead.
                 let mapped = items.map { ($0 as? String).map { mapDevicePath($0) } ?? $0 }
                 try await handleCopyItem(mapped, base: backupRoot)
             case "DLMessageDisconnect":
@@ -1136,10 +931,6 @@ final actor WTBackup2Client {
         return (deviceConfirmed, servedFiles)
     }
 
-    /// Answers DLContentsOfDirectory (idevicebackup2.c
-    /// mb2_handle_list_directory reads full-array index 1; receiveDL
-    /// strips the message name, so the path is items[0] here): status 0 +
-    /// { name: { DLFileType, DLFileSize, DLFileModificationDate } }.
     private func handleListDirectory(_ items: [Any], base: URL) async throws {
         var listing: [String: Any] = [:]
         if let rel = items.first as? String {
@@ -1161,12 +952,6 @@ final actor WTBackup2Client {
         try await sendStatusResponse(status: 0, status1: nil, status2: listing)
     }
 
-    /// Serves one DLMessageDownloadFiles: for each requested path, send
-    /// path length + path, then the file in CODE_FILE_DATA chunks +
-    /// CODE_SUCCESS terminator (mb2_handle_send_file). Ends with a zero
-    /// dword + DLMessageStatusResponse (mb2_handle_send_files).
-    ///
-    /// Returns the number of files actually sent.
     private func sendFiles(from backupRoot: URL, list items: [Any],
                            progress: @Sendable (Double, String) -> Void,
                            resolver: @Sendable (String) -> URL? = { _ in nil }) async throws -> Int {
@@ -1409,26 +1194,11 @@ final actor WTBackup2Client {
 
 // MARK: - Transport actor (from WorkSlop LoopbackTransport, partial surface only)
 
-/// Real transport over the loopback tunnel. An actor: one transport =
-/// serialized operations, never interleaved on the sockets.
-///
-/// Adapted from WorkSlop's LoopbackTransport: the tunnel gate reads
-/// WorkTweaks' VPNTunnelStatus (utun 10.7.x.x), the identity loads
-/// from WorkTweaks' PairingStore, and the dial tries 10.7.0.1
-/// first with a 127.0.0.1 fallback (each attempt logged).
 actor WTPartialRestoreTransport {
     static let shared = WTPartialRestoreTransport()
 
-    /// Dial hosts in order. 10.7.0.1 is the VPN gateway the Rust
-    /// transport targets (and the tunnel the user sees at
-    /// 10.7.1.1); 127.0.0.1 is WorkSlop's direct-loopback route.
     static let dialHosts = ["10.7.0.1", "127.0.0.1"]
 
-    /// The device's own final verdict from the last push, captured verbatim
-    /// from the DLMessageProcessMessage ErrorCode. verifyRestore() reports
-    /// THIS value — there is no re-query protocol in mobilebackup2, so the
-    /// captured device verdict is the honest maximum (it is the device's
-    /// response, not an assumed success).
     private var lastRestoreDeviceConfirmed: Bool?
 
     // MARK: - helpers
@@ -1442,9 +1212,6 @@ actor WTPartialRestoreTransport {
         log("tunnel up (\(VPNTunnelStatus.tunnelAddresses.joined(separator: ", ")))")
     }
 
-    // load() stays MainActor-isolated: it reads the pairing path via
-    // PairingController.pairingFilePath(), which touches shared
-    // mutable state (custom path) — call it with `await` from here.
     private func loadIdentity(log: WTTransportLog) async throws -> WTPairingIdentity {
         guard PairingStore.hasPairingFile, let identity = await WTPairingIdentity.load() else {
             throw WTTransportError.message(
@@ -1455,11 +1222,6 @@ actor WTPartialRestoreTransport {
         return identity
     }
 
-    /// Fresh lockdown handshake (mirrors libimobiledevice's per-operation
-    /// lockdownd_client_new_with_handshake pattern). Tries each dial
-    /// host in order, logging every attempt — the route that answers
-    /// (or the reason each one failed) is in the Log.
-    /// Returns the client, the identity, the device UDID and the host used.
     private func handshakedLockdown(log: @escaping WTTransportLog) async throws
         -> (WTLockdownClient, WTPairingIdentity, String, String)
     {
@@ -1471,10 +1233,6 @@ actor WTPartialRestoreTransport {
             do {
                 try await lockdown.connect(host: host)
                 try await lockdown.handshake(identity: identity)
-                // Never guessed: a literal fallback here would run the
-                // backup/restore exchanges against targetID "device" — a
-                // wrong-identity run that fails confusingly downstream.
-                // Refuse loudly at the source instead.
                 guard let udid = try? await lockdown.getValue(domain: nil, key: "UniqueDeviceID") as? String,
                       !udid.isEmpty
                 else {
@@ -1492,13 +1250,6 @@ actor WTPartialRestoreTransport {
         throw lastError ?? WTTransportError.message("No dial host answered lockdown.")
     }
 
-    /// Runs one mobilebackup2 exchange with REAL user cancellation:
-    /// - the client's cooperative checks follow Task.isCancelled
-    /// - on task cancellation the socket is disconnected, which unblocks
-    ///   any hung read immediately — nothing keeps running in the
-    ///   background after cancel
-    /// - any error raised while the task is cancelled is reported as
-    ///   .cancelled, not as a transport failure
     private func cancellableExchange<T: Sendable>(
         _ mb2: WTBackup2Client,
         _ body: @Sendable () async throws -> T
@@ -1522,9 +1273,6 @@ actor WTPartialRestoreTransport {
 
     // MARK: - DeviceTransport (partial surface)
 
-    /// The device's UDID from a live lockdown query — never guessed.
-    /// Needed to name a synthesized backup's device directory, and to
-    /// verify the runner's UDID before pushing to the device.
     func deviceUDID(log: @escaping WTTransportLog = wtTransportDefaultLog) async throws -> String {
         let (lockdown, _, udid, _) = try await handshakedLockdown(log: log)
         defer { lockdown.close() }
@@ -1535,10 +1283,6 @@ actor WTPartialRestoreTransport {
         return udid
     }
 
-    /// Push a minimal backup (Manifest.db + <aa>/<fileID> blobs in the
-    /// edited dir) as a partial restore — iOS 16–26. No wipe, no reboot.
-    /// Returns the number of files the device actually requested and
-    /// received. The device itself must confirm success — see verifyRestore.
     func pushPartialRestore(from editedDir: URL, udid: String,
                             progress: @Sendable @escaping (Double, String) -> Void,
                             log: @escaping WTTransportLog = wtTransportDefaultLog) async throws -> Int {
@@ -1557,10 +1301,6 @@ actor WTPartialRestoreTransport {
         log("mobilebackup2: service on \(host):\(port)")
 
         let mb2 = WTBackup2Client(host: host, port: port, deviceDirName: udid)
-        // The device asks for "<UDID>/Manifest.db" and
-        // "<UDID>/<fileID>" (the same remap the Rust restore
-        // delegate does): serve them from the edited dir, with
-        // blobs at <aa>/<fileID> — the proven Manifest.db layout.
         let root = editedDir
         let resolver: @Sendable (String) -> URL? = { [root] path in
             let stripped: String
@@ -1588,10 +1328,6 @@ actor WTPartialRestoreTransport {
         do {
             _ = try await mb2.connect()
             log("mobilebackup2: connected, sending Restore")
-            // Real user cancel, same as the full route. Cutting a PARTIAL
-            // restore mid-write is safe: no wipe is involved, files land
-            // individually, and re-running Apply re-sends everything —
-            // an interrupted run is completed, not bricked.
             let (confirmed, served) = try await cancellableExchange(mb2) {
                 try await wtWithIOWatchdog(
                     operation: "partial restore",
@@ -1630,19 +1366,7 @@ actor WTPartialRestoreTransport {
 
 // MARK: - Synchronous bridge (for the sync runners / UDID resolve)
 
-/// Runs the async Swift-transport UDID lookup from synchronous
-/// code (PartialRestoreUDID.resolve runs on the main thread).
-/// The lookup itself runs on a detached task; the caller waits
-/// at most `timeoutSeconds`, then fails honestly instead of
-/// blocking forever. A timeout leaves the detached task running
-/// in the background — it only reads a UDID and writes nothing.
 enum WTTransportSync {
-    /// Runs one async transport operation from synchronous code and
-    /// waits at most `timeoutSeconds` for it. A timeout leaves the
-    /// detached task running in the background — the transport
-    /// operations only read state or serve files the device asks
-    /// for, and a timed-out caller reports the failure honestly
-    /// instead of blocking forever.
     private nonisolated static func runSync<T: Sendable>(
         timeoutSeconds: TimeInterval,
         timeoutMessage: String,
@@ -1675,14 +1399,6 @@ enum WTTransportSync {
         }
     }
 
-    /// Runs pushPartialRestore from synchronous code. 10-minute
-    /// backstop: a partial restore of a one-file (or small
-    /// multi-file) backup normally takes seconds; 10 minutes is
-    /// the "something is stuck" bound, not an expected duration.
-    /// Progress/log closures are called from the detached task —
-    /// the runners' closures already hop to the main thread
-    /// themselves, so this is safe. Returns the number of files
-    /// the device actually requested and received.
     nonisolated static func pushPartialRestore(
         from editedDir: URL, udid: String,
         progress: @escaping @Sendable (Double, String) -> Void,
@@ -1714,12 +1430,6 @@ private final class WTSemaphoreBox: @unchecked Sendable {
     nonisolated init() {}
 }
 
-/// Thread-safe single-result box for the semaphore bridge.
-/// Non-generic on purpose: a generic box (WTResultBox<T>) made
-/// swift-frontend 6.3.3 segfault in the SIL performance inliner
-/// (isCallerAndCalleeLayoutConstraintsCompatible, inlining the
-/// generic deinit) — so the result travels as Any and is cast
-/// back at the single use site in runSync.
 private final class WTResultBox: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Any?

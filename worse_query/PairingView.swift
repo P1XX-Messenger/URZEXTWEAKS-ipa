@@ -3,33 +3,7 @@ import UniformTypeIdentifiers
 import Darwin
 
 // MARK: - Get Pairing File (v6.1)
-//
-// Lives in Sandbox → Utilities, below Cache Data Cleaner.
-// The pairing file is the transport Airlift needs to reach
-// the device.
-//
-// Status is a dot: green = ready, gray = not ready.
-//   Get Pairing File — green when a pairing file is saved in
-//     the app. Two ways to get one: on-device (iOS 27) via
-//     Pair This iPhone, which shows a 6-digit PIN approved in
-//     Settings › Privacy & Security › Developer Mode › Pair
-//     with WorkTweaks; or Import Pairing File, a manual .plist
-//     import from the computer. Gray when none.
-//
-// Fix round 10, item 1: the built-in VPN menu is deleted —
-// it needed a paid Apple Developer account. This page is
-// pairing ONLY. The VPN tunnel comes from the user's own VPN
-// app (e.g. Local Dev VPN). The photo backup/restore does
-// NOT need either of these — it is local only.
 
-/// Where the pairing file lives (Documents, both canonical copies).
-/// The canonical name is worktweaks_pairing.plist; the old
-/// aircard_pairing.plist is still recognised once and migrated to the
-/// new name so an existing pairing is never lost by the rename.
-/// Non-isolated members: pure FileManager reads/writes, no MainActor
-/// state. The transport calls these from its actor. The legacy
-/// migration is idempotent (atomic writes, same content) if two
-/// callers run it at once.
 enum PairingStore {
     nonisolated static var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -100,9 +74,6 @@ enum PairingStore {
     }
 }
 
-/// The VPN tunnel detection via the network interfaces
-/// (external VPN app, e.g. Local Dev VPN). The tunnel is a
-/// utun interface on 10.7.x.x (gateway 10.7.0.1).
 enum VPNTunnelStatus {
     /// The utun interface addresses (e.g. 10.7.0.x), if any.
     /// Non-isolated: pure getifaddrs read, called from the transport.
@@ -197,9 +168,6 @@ struct PairingView: View {
         hasPairing = PairingStore.hasPairingFile
     }
 
-    /// Imports a pairing file (.plist) picked by the user:
-    /// validates that it parses as a plist dictionary, then
-    /// saves it via PairingStore (both canonical copies).
     private func importPairingFile(result: Result<[URL], Error>) {
         SoundEffects.playTap()
         statusMessage = nil
@@ -318,16 +286,12 @@ struct PairingView: View {
         }
     }
 
-    /// Green dot = ready, gray dot = not ready.
-    /// (Fix round 10, item 1: the second page that shared
-    /// this dot was the deleted VPN page.)
     static func statusDot(isReady: Bool) -> some View {
         Circle()
             .fill(isReady ? Color.green : Color.gray.opacity(0.5))
             .frame(width: 12, height: 12)
     }
 
-    /// Green dot = ready, gray dot = not ready.
     private func statusDot(isReady: Bool) -> some View {
         Self.statusDot(isReady: isReady)
     }

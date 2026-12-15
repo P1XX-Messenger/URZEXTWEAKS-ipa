@@ -1,13 +1,6 @@
 import SwiftUI
 
 // MARK: - Largest Files scanner
-//
-// Top 100 largest regular files inside one app container,
-// found with POSIX fstatat (AT_SYMLINK_NOFOLLOW) so symlinks
-// are never followed and never counted as their target.
-// Runs on a background queue under the container's browsing
-// grant (held by the App Data page that opened this view).
-// Log prefix: [LargestFiles].
 
 struct AppDataLargestFile: Identifiable {
     /// Path relative to the container root.
@@ -18,10 +11,6 @@ struct AppDataLargestFile: Identifiable {
 }
 
 enum AppDataLargestFiles {
-    /// Scan one container for its Top 100 largest regular
-    /// files. `progress` reports files examined (throttled by
-    /// the caller); `completion` delivers the sorted list,
-    /// largest first.
     static func scan(
         containerPath: String,
         limit: Int = 100,

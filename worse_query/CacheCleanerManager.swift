@@ -4,9 +4,6 @@ import Darwin
 
 // MARK: - Cache Data Cleaner (manager)
 
-/// The two cache locations inside a container, in display
-/// order. The relative paths are fixed — they are the whole
-/// safety contract of this feature.
 enum CacheLocation: String, CaseIterable, Identifiable {
     case libraryCaches
     case tmp
@@ -44,13 +41,7 @@ struct CacheCleanResult {
     var freedBytes: Int64 = 0
     /// Top-level entries removed entirely.
     var removedCount: Int = 0
-    /// Top-level entries whose bytes were freed (files
-    /// truncated to zero) but whose 0-byte husk or empty
-    /// directory remains because unlink was refused.
     var emptiedCount: Int = 0
-    /// Top-level entries that could not be cleared at all
-    /// (bytes remain — in use, protected, or owned by the
-    /// system). The per-file error codes are in the Log.
     var failedCount: Int = 0
 }
 
@@ -78,9 +69,6 @@ final class CacheCleanerManager: ObservableObject {
         (container.path as NSString).appendingPathComponent(location.relativePath)
     }
 
-    /// Defense in depth before anything is deleted: the path
-    /// being emptied must sit strictly inside this container
-    /// and must end with one of the two fixed relative paths.
     private func isSafeCachePath(_ path: String, container: AppContainer) -> Bool {
         let standardized = (path as NSString).standardizingPath
         guard standardized.hasPrefix(container.path + "/") else { return false }
@@ -159,14 +147,6 @@ final class CacheCleanerManager: ObservableObject {
         return stat
     }
 
-    /// Clear one cache entry, truncate-first (see the header
-    /// comment for why unlink alone is not the primitive).
-    /// Regular files are truncated to zero bytes in place and
-    /// then unlinked best-effort; directories are walked
-    /// bottom-up and then unlinked best-effort; symlinks are
-    /// unlinked without ever following them. Returns whether
-    /// the entry is gone, its bytes are freed but a husk
-    /// remains, or bytes remain.
     private static func clearEntry(atPath path: String) -> CacheClearOutcome {
         var info = stat()
         guard lstat(path, &info) == 0 else {
@@ -225,10 +205,6 @@ final class CacheCleanerManager: ObservableObject {
         }
     }
 
-    /// Truncate a regular file to zero bytes in place — the
-    /// same open + truncate primitive App Data and Deploy use
-    /// to write under a container grant. True when the file is
-    /// 0 bytes afterwards.
     private static func truncateFile(atPath path: String) -> Bool {
         guard let handle = FileHandle(forWritingAtPath: path) else {
             print("[CacheCleaner] could not open for truncation \(path) (errno \(errno))")
@@ -248,9 +224,6 @@ final class CacheCleanerManager: ObservableObject {
 
     // MARK: Clean
 
-    /// Empty the given cache locations of one container: the
-    /// folders stay, their contents go. Files that refuse
-    /// removal are counted and logged, never hidden.
     func clean(container: AppContainer, locations: [CacheLocation]) {
         guard !isCleaning, !isMeasuring, !locations.isEmpty else { return }
         isCleaning = true

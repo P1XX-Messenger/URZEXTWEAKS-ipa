@@ -5,103 +5,8 @@ import CryptoKit
 import WorkTweaksBackupFFI
 
 // MARK: - Disable Thermal / Disable Dynamic Island — partial-restore engine
-//
 // Mechanisms (verified from Nugget source, leminlimez, AGPL-3.0):
-//
-//   Disable Thermal
-//     Nugget: AdvancedPlistTweak(FileLocation.disabledDaemons,
-//     {"com.apple.thermalmonitord": true}, owner=0, group=0)
-//     — tweak_loader.py load_daemons(); daemons_tweak.py:4;
-//     basic_plist_locations.py:27
-//     ("/var/db/com.apple.xpc.launchd/disabled.plist").
-//     device_manager.py get_domain_for_path maps "/var/db/" ->
-//     "DatabaseDomain", relative path
-//     "com.apple.xpc.launchd/disabled.plist".
-//     This menu writes ONLY the thermal key. Nugget's full
-//     Daemons tweak writes six keys at once; the other five
-//     are NOT written here.
-//
-//   Disable Dynamic Island
-//     Same Nugget location as above
-//     ("SBSuppressDynamicIslandCompletely", owner/group 501,
-//     ManagedPreferencesDomain,
-//     "mobile/com.apple.springboard.plist") — but it NO LONGER
-//     runs on this file's legacy minimal-backup path. It runs
-//     on the GN engine as WSDisableDynamicIslandFeature
-//     (PartialRestore26/WSFeature.swift): XML plist payload,
-//     primary + HomeDomain mirror on iOS 27, device identity
-//     from the engine — never al_device_udid.
-//
-//   Fix round 8, item 2 — WorkSlop cross-check
-//     (WorkSlop-Mobile-New, NuggetCore/TweakDomainMap.swift
-//     + GoldenNuggetPort.swift / PayloadSpec.swift, checked
-//     2026-12-10). The ENGINE changed to WorkSlop's; the
-//     LOCATIONS did not — Nugget wins wherever WorkSlop
-//     differs:
-//       Thermal: MATCH — WorkSlop `dm-thermalmonitord` /
-//         `in-disable-thermal`: DatabaseDomain,
-//         /var/db/com.apple.xpc.launchd/disabled.plist,
-//         com.apple.thermalmonitord=true.
-//       Dynamic Island: ABSENT in WorkSlop —
-//         SBSuppressDynamicIslandCompletely appears nowhere
-//         in its NuggetCore/PayloadSpec, so Nugget's
-//         location above stands as-is (now shipped via the
-//         GN engine as WSDisableDynamicIslandFeature).
-//       Disable OTA: MISMATCH — WorkSlop has no Nugget
-//         DisableOTAFile 7-key spec; its `dm-ota` is the
-//         DAEMON mechanism (disabled.plist
-//         com.apple.mobile.softwareupdated + springboard
-//         SBNeverBreadcrumb), a different mechanism. Nugget's
-//         DisableOTAFile (7 keys in ManagedPreferencesDomain
-//         com.apple.MobileAsset.plist) wins and is unchanged.
-//     TweakDomainMap itself agrees with Nugget
-//     ("/var/Managed Preferences/" → ManagedPreferencesDomain,
-//     "/var/db/" → DatabaseDomain).
-//
-//   Whole-file replacement
-//     Nugget builds a FRESH plist dict with only the tweak
-//     keys (BasicPlistTweak.apply_tweak /
-//     AdvancedPlistTweak.apply_tweak in tweak_classes.py)
-//     and restores it over the on-device file — it does NOT
-//     merge with the file already on the phone. The restore
-//     therefore replaces every other entry in
-//     disabled.plist / com.apple.springboard.plist. That is
-//     why the thermal backup exists: it preserves the
-//     on-device file so Enable Thermal can put it back.
-//
-//   Transport
-//     Fix round 8, item 1: the pure-Swift transport in
 //     WTPartialRestoreTransport.swift (ported from
-//     WorkSlop-Mobile-New's RestoreEngine) over the
-//     VPN tunnel (external VPN app) + pairing file, target host
-//     10.7.0.1 (127.0.0.1 fallback). The transport
-//     REQUIRES the backup at <backup_root>/<UDID>-edited/
-//     with an Info.plist, so the minimal backup is built
-//     in exactly that shape. FullBackupRestore.restore()
-//     and its pre-restore checks are NOT reused — they
-//     require a <UDID>-edited FULL backup with saved
-//     modifications; this path builds its own one-file
-//     backup instead. The Rust al_restore_start path is
-//     no longer used by partial restore (it stays for the
-//     full restore in FullBackupRestore). Disable Dynamic
-//     Island no longer uses this path either — it runs on
-//     the GN engine; the minimal-backup builder below
-//     remains only because WebClipBackupBuilder shares its
-//     editedDir helper.
-//
-//   Restore flags — sent by WTBackup2Client.runPartialRestore
-//   (see its doc comment): SystemFiles true / ShouldReboot
-//   false / DontCopy true / PreserveSettings true /
-//   RemoveItemsNotRestored false.
-//   No auto-reboot: the user restarts manually (same as the
-//   v80 no-reboot build, commit 6c26ead5).
-//
-//   NEVER RUN ON THE MAIN PHONE FIRST. Partial restore has
-//   never run on a real device from this app, and Nugget's
-//   own README warns: "DO NOT USE THIS ON iOS 27! It will
-//   most likely result in data loss. Apple has patched the
-//   partial restore method that Nugget uses."
-//   (nugget README.md:11). Test phone only.
 
 // MARK: - One restore target
 
@@ -143,12 +48,6 @@ struct PartialRestoreTarget {
         )
     }
 
-    /// Enable Thermal, no saved backup: a plist that
-    /// explicitly re-enables the daemon. This does NOT
-    /// restore any other disabled-daemon entries the phone
-    /// may have had — only a saved thermal backup does
-    /// that (see ThermalBackupStore). Shown with a warning
-    /// in the UI; never silently presented as a full revert.
     static func enableThermalFallback() -> PartialRestoreTarget {
         let plist: [String: Any] = ["com.apple.thermalmonitord": false]
         let data = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)) ?? Data()
@@ -162,9 +61,6 @@ struct PartialRestoreTarget {
         )
     }
 
-    /// Enable Thermal from a saved backup: the exact bytes
-    /// ThermalBackupStore captured, so the phone goes back
-    /// to its previous disabled.plist byte for byte.
     static func enableThermalRestoring(savedPlist: Data) -> PartialRestoreTarget {
         PartialRestoreTarget(
             titleKey: "Enable Thermal",
@@ -176,38 +72,7 @@ struct PartialRestoreTarget {
         )
     }
 
-    /// Disable OTA — VERIFIED from Nugget (leminlimez,
     /// AGPL-3.0, v5.2.0):
-    /// AdvancedPlistTweak(FileLocation.ota, {7 keys},
-    /// is_risky=True) — tweak_loader.py:425-437
-    /// (load_risky, called for every version by
-    /// load_all_tweaks); basic_plist_locations.py:31
-    /// ("/var/Managed Preferences/mobile/com.apple.MobileAsset.plist");
-    /// device_manager.py get_domain_for_path maps
-    /// "/var/Managed Preferences/" ->
-    /// "ManagedPreferencesDomain", relative path
-    /// "mobile/com.apple.MobileAsset.plist".
-    /// Nugget's UI label: "Disable OTA"
-    /// (gui/pages/tools/risky.py:24-25, the Risky page
-    /// checkbox; the tweak only applies when Nugget's
-    /// risky tweaks are allowed — tweak_classes.py:83-85).
-    /// The 7 keys, verbatim: the four
-    /// MobileAssetServerURL-* keys point at
-    /// "https://mesu.apple.com/assets/tvOS16DeveloperSeed",
-    /// MobileAssetSUAllowOSVersionChange and
-    /// MobileAssetSUAllowSameVersionFullReplacement are
-    /// false, and MobileAssetAssetAudience is
-    /// "65254ac3-f331-4c19-8559-cbe22f5bc1a6".
-    /// Owner/group 501 (the AdvancedPlistTweak defaults —
-    /// tweak_classes.py:69-77). Like every Nugget plist
-    /// tweak, this writes a FRESH plist with only the
-    /// tweak keys — it replaces the whole on-device
-    /// com.apple.MobileAsset.plist. That is why the
-    /// original-state backup exists.
-    /// NOT the Daemons-page OTA toggle: Daemon.OTA
-    /// (daemons_tweak.py:5-10) disables four OTA daemons
-    /// via disabled.plist — a different mechanism. The
-    /// "Disable OTA" checkbox is DisableOTAFile.
     static func disableOTA() -> PartialRestoreTarget {
         let plist: [String: Any] = [
             "MobileAssetServerURL-com.apple.MobileAsset.MobileSoftwareUpdate.UpdateBrain": "https://mesu.apple.com/assets/tvOS16DeveloperSeed",
@@ -229,12 +94,6 @@ struct PartialRestoreTarget {
         )
     }
 
-    /// Re-enable OTA from a saved original-state backup:
-    /// the exact saved com.apple.MobileAsset.plist bytes,
-    /// so the phone goes back to its previous
-    /// software-update state byte for byte. No Enable OTA
-    /// menu ships yet — this exists so a saved state can be
-    /// restored later.
     static func disableOTAReverting(savedPlist: Data) -> PartialRestoreTarget {
         PartialRestoreTarget(
             titleKey: "Disable OTA",
@@ -246,11 +105,6 @@ struct PartialRestoreTarget {
         )
     }
 
-    /// Re-enable OTA with no saved backup: an EMPTY plist
-    /// (no override keys at all), which restores the
-    /// default update-server behaviour. Same fallback
-    /// limitation as Enable Thermal — other MobileAsset
-    /// entries the phone may have had are NOT restored.
     static func disableOTAFallback() -> PartialRestoreTarget {
         let plist: [String: Any] = [:]
         let data = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)) ?? Data()
@@ -273,9 +127,6 @@ enum MinimalBackupBuilder {
         case message(String)
     }
 
-    /// Root for partial-restore backups — Documents/
-/// PartialRestores, kept apart from Documents/FullBackups
-    /// so the full-restore gates never see these dirs.
     static var rootURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         return docs.appendingPathComponent("PartialRestores", isDirectory: true)
@@ -286,10 +137,6 @@ enum MinimalBackupBuilder {
         rootURL.appendingPathComponent("\(udid)-edited", isDirectory: true)
     }
 
-    /// Build (or rebuild) the minimal backup for `target`.
-    /// Any previous dir for this UDID is removed first —
-    /// the minimal backup is rebuilt fresh on every run,
-    /// so a stale blob can never be restored by accident.
     static func build(target: PartialRestoreTarget, udid: String) -> Result<URL, BuildError> {
         let dir = editedDir(udid: udid)
         let fm = FileManager.default
@@ -301,21 +148,6 @@ enum MinimalBackupBuilder {
         } catch {
             return .failure(.message("Could not create the partial-restore folder (\(error.localizedDescription))."))
         }
-        // Info.plist — same field set rust-core's
-        // build_info_plist writes (backup.rs), minus the
-        // lockdown values Swift cannot read (SerialNumber,
-        // GUID, ICCID, IMEI, MEID are omitted, exactly like
-        // build_info_plist omits absent values).
-        // TargetIdentifier + UniqueIdentifier are the UDID:
-        // the restore request carries the plain UDID as
-        // SourceIdentifier, so the device asks for
-        // "<UDID>/Manifest.db" and the delegate serves the
-        // -edited dir (backup.rs restore_run).
-        // SystemDomainsVersion (NSString) is required: the
-        // device rejects a restore without it with
-        // MBErrorDomain/205 (fresh-engine device test
-        // 2026-12-11; value "24.0" per the iOS-27 fork,
-        // Nugget uses "20.0").
         let info: [String: Any] = [
             "DeviceName": UIDevice.current.name,
             "ProductType": machineName(),
@@ -324,10 +156,6 @@ enum MinimalBackupBuilder {
             "UniqueIdentifier": udid,
             "SystemDomainsVersion": "24.0",
         ]
-        // Manifest.plist — same three keys as the fixture
-        // backup (IsEncrypted false, Version "10.0",
-        // WasPasscodeSet false), plus SystemDomainsVersion
-        // (same 205 reason as Info.plist above).
         let manifest: [String: Any] = [
             "IsEncrypted": false,
             "Version": "10.0",
@@ -335,10 +163,6 @@ enum MinimalBackupBuilder {
             "SystemDomainsVersion": "24.0",
             "Lockdown": [String: Any](),
         ]
-        // Status.plist — SnapshotState "finished" is the
-        // gate every restore check reads; IsFullBackup
-        // false (this is a one-file partial backup, not a
-        // full backup — it must never be mistaken for one).
         let status: [String: Any] = [
             "SnapshotState": "finished",
             "IsFullBackup": false,
@@ -373,10 +197,6 @@ enum MinimalBackupBuilder {
         return .success(dir)
     }
 
-    /// Create Manifest.db with the Files table, one file
-    /// row (flags 1) plus directory rows (flags 2) for the
-    /// domain root and each parent component of the file's
-    /// relative path.
     private static func writeManifestDB(dir: URL, target: PartialRestoreTarget) -> Result<Void, BuildError> {
         let dbPath = dir.appendingPathComponent("Manifest.db").path
         var handle: OpaquePointer?
@@ -397,13 +217,6 @@ enum MinimalBackupBuilder {
             return .failure(.message("Manifest.db: the transaction could not start."))
         }
         let unixNow = Int(Date().timeIntervalSince1970)
-        // Directory rows first: domain root ("") then each
-        // parent component, e.g. "com.apple.xpc.launchd"
-        // for DatabaseDomain and "mobile" for
-        // ManagedPreferencesDomain. Inode numbers are
-        // 1-based in row order (Nugget uses random 64-bit
-        // inodes; the device ignores the value on restore —
-        // the fixture uses small sequential inodes).
         var inode: Int64 = 0
         var parentPaths: [String] = [""]
         let components = target.relativePath.split(separator: "/").dropLast().map(String.init)
@@ -476,11 +289,6 @@ enum MinimalBackupBuilder {
     }
 }
 
-/// A plain-text error: the failure value is just a
-/// human-readable message. Swift's `Result` requires
-/// `Failure: Error`, and `String` is not one — so the
-/// partial-restore helpers that fail with a message use
-/// this instead of `Result<_, String>`.
 struct MessageError: Error {
     let message: String
 }

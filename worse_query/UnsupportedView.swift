@@ -1,11 +1,7 @@
 import SwiftUI
 
 // MARK: - Unsupported iOS screen (v2.0)
-//
-// Shown when the device's iOS build is not on the v2.0 allowlist
-// (SupportInfo). The tab UI is never entered from here — the only
 // ways forward are the Tutorials and License & Credits pages, or
-// changing the device's iOS version.
 
 struct UnsupportedView: View {
     @EnvironmentObject private var wtLang: WTLangStore

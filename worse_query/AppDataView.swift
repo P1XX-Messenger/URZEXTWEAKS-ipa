@@ -1,42 +1,15 @@
 import SwiftUI
 
 // MARK: - App Data page
-//
-// Browse the app data containers under
-// /var/mobile/Containers/Data/Application, open their files,
-// edit text files in place, and add new files and folders.
-// All access goes through the Gestalt-Tweak fork's machinery
-// (ContainerSupport.swift + SandboxBridge): the container list
-// is a pathleak scan, and each opened container is browsed
-// under a single consumeExtension grant on its directory.
-//
-// Since v3.8 the pages render as Liquid Glass cards
-// (WTGlassPage/WTSectionCard), like every other page —
-// presentation only; browsing and editing behave as before.
 
 struct AppDataView: View {
     @EnvironmentObject private var wtLang: WTLangStore
-    // The shared, session-persistent manager: its completed
-    // scan stays cached across navigation for the whole app
-    // session (a per-view manager would forget it on every
-    // pop and rescan for a minute each time).
     @ObservedObject private var manager = AppDataManager.shared
     @State private var transportStatus = TransportGate.check()
     @State private var airliftBundleID = ""
     @State private var historyBundleIDs: [String] = []
-    /// Subscription state, observed so the Airlift menu row shows
-    /// the free uses left and opens the paywall once they are
-    /// spent. The tier is read from "wt.subscriptionTier"
-    /// (SubscriptionStore) — the old "wt.premiumUnlocked"
-    /// flag is gone.
-    @AppStorage("wt.subscriptionTier") private var subscriptionTierRaw = ""
-    @AppStorage("wt.airliftDeployCount") private var airliftDeployCount = 0
     @State private var showAirliftDeploy = false
-    @State private var showSubscriptions = false
 
-    /// Why the selected scan method is not offered on this
-    /// device — the same Deploy gate reasons, so the scan and
-    /// Deploy never disagree about a version.
     private var scanGateReason: String? {
         let gate = manager.scanMethod == .normal ? SupportInfo.normalDeployGate : SupportInfo.airliftDeployGate
         switch gate {
@@ -59,12 +32,6 @@ struct AppDataView: View {
                 ? "Containers are resolved over the Airlift tunnel by bundle ID — one at a time."
                 : "Containers are enumerated with the fork's pathleak scan — the kernel refuses a grant on the container root itself, so there is no faster way to list them.")) {
                 VStack(alignment: .leading, spacing: 10) {
-                    // Scan method — Normal (pathleak via the
-                    // escape) or Via Airlift (one container per
-                    // bundle ID over the tunnel). Each method is
-                    // gated to its own iOS range, the same ranges
-                    // Deploy uses; an unavailable method shows
-                    // its reason instead of a bare "unavailable".
                     Picker(wtLang.tr("Scan method"), selection: $manager.scanMethod) {
                         Text(wtLang.tr("Normal")).tag(AppDataManager.ScanMethod.normal)
                         Text(wtLang.tr("Via Airlift")).tag(AppDataManager.ScanMethod.airlift)
@@ -115,10 +82,6 @@ struct AppDataView: View {
             }
             .wtMenuTopDropIn()
 
-            // Via Airlift: resolve containers one bundle ID at a
-            // time over the pairing + VPN tunnel. Shown only in
-            // Airlift mode; the transport card above it lists
-            // exactly what is missing when the tunnel is down.
             if manager.scanMethod == .airlift && !transportStatus.isReady {
                 TransportGateCard(status: transportStatus) {
                     transportStatus = TransportGate.check()
@@ -272,22 +235,11 @@ struct AppDataView: View {
                     } label: {
                         Label(wtLang.tr("Deploy History"), systemImage: "clock.arrow.circlepath")
                     }
-                    // Deploy via Airlift is free for 2 uses per
-                    // install, then needs a subscription: with free
-                    // uses / tier quota left this opens the Airlift
-                    // deploy page; spent, it opens Get Subscriptions
-                    // instead. The row shows the free uses left
-                    // while the user is not subscribed.
-                    Button {
-                        SoundEffects.playTap()
-                        if SubscriptionStore.canUseAirliftDeploy {
+                        Button {
+                            SoundEffects.playTap()
                             showAirliftDeploy = true
-                        } else {
-                            showSubscriptions = true
-                        }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            // Fork: premium gating removed — no quota label.
                             Label(wtLang.tr("Deploy Package via Airlift…"), systemImage: "paperplane")
                         }
                     }
@@ -308,9 +260,6 @@ struct AppDataView: View {
                 EmptyView()
             }
         )
-        .sheet(isPresented: $showSubscriptions) {
-            GetSubscriptionsView(paywall: true)
-        }
     }
 
     private func containerSubtitle(_ container: AppContainer) -> String {
@@ -326,10 +275,6 @@ struct AppDataView: View {
 }
 
 // MARK: - Directory browser
-//
-// One page per directory under the opened container, all under
-// the container's single grant. Folders push another page of
-// the same view; files push the file view.
 
 struct AppDataDirectoryView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -505,13 +450,6 @@ struct AppDataDirectoryView: View {
 }
 
 // MARK: - File view / editor
-//
-// A file that decodes as UTF-8 text (up to 1 MB) opens in the
-// editor and saves back in place. Anything else gets an info
-// page; a readable non-text file up to 1 MB can also be edited
-// byte-by-byte in the hex editor (length-preserving, with a
-// pristine backup taken before the first edit). A file reached
-// through Add File starts empty and is created on save.
 
 struct AppDataFileView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -519,9 +457,6 @@ struct AppDataFileView: View {
     let path: String
     let name: String
     let isNew: Bool
-    /// The size from the directory listing, when the listing
-    /// could stat the file (0 = not known). Only used by the
-    /// read-failure page, where the real size is unavailable.
     var knownSize: Int64 = 0
 
     @State private var loaded = false
@@ -773,10 +708,6 @@ struct AppDataFileView: View {
         name.lowercased().hasSuffix(".plist")
     }
 
-    /// Why a file may be unreadable, shown on the read-failure
-    /// page. The container-manager metadata plist present at
-    /// every container root is system-managed: iOS does not let
-    /// other processes read its contents at all.
     private var readFailureNote: String {
         if name == ".com.apple.mobile_container_manager.metadata.plist" {
             return wtLang.tr("This is the container's system-managed metadata file. iOS doesn't allow other processes to read its contents, so it can't be opened or edited here.")
@@ -816,17 +747,6 @@ struct AppDataFileView: View {
 }
 
 // MARK: - Hex editor
-//
-// Length-preserving byte editor for files that read fine but
-// are not UTF-8 text. Sixteen bytes per row: offset on the
-// left, hex pairs in the middle, an ASCII gutter on the right
-// (non-printable bytes shown as "·"). Tapping a byte selects
-// it and its two hex digits can be edited in the Byte card.
-// Edits only ever replace byte values — the file's length can
-// never change. Before the first save the manager stores a
-// pristine backup in our App Group container and refuses to
-// save without one; saving writes in place and verifies by
-// re-reading. Same 1 MB ceiling as the text editor.
 
 struct AppDataHexEditorView: View {
     @EnvironmentObject private var wtLang: WTLangStore

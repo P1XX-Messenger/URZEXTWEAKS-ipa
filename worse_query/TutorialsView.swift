@@ -2,24 +2,10 @@ import SwiftUI
 import AVKit
 
 // MARK: - Tutorials
-//
-// Two step-by-step installation guides (A and B: the desktop route
-// via iLoader and the on-device route via Signed Apps, the companion
-// signer app) plus the Siri AI guide (C) and the VPN guide (D:
-// WireGuard Loopback tunnel, with a bundled video). Reachable from
-// the Welcome screen, the unsupported screen, and the Tweaks tab
-// toolbar.
-//
-// Since v3.8 the page renders as Liquid Glass cards (WTGlassPage),
-// like every other page — the guides' text is unchanged.
 
 struct TutorialsView: View {
     @EnvironmentObject private var wtLang: WTLangStore
 
-    /// The bundled VPN tutorial video (vpn-loopback.mp4), created
-    /// once when the page appears. Nil when the resource is
-    /// missing — Guide D then shows its steps only, never a
-    /// broken player.
     @State private var vpnPlayer: AVPlayer?
 
     var body: some View {
@@ -75,12 +61,6 @@ struct TutorialsView: View {
 
             WTSectionCard(header: wtLang.tr("Guide C — Turn On New Siri AI"), footer: wtLang.tr("This only makes the Join Waitlist button appear. The Siri AI model may still refuse to download — that part is not solved by this method yet.")) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // The patch is manual now (the automatic
-                    // pattern is ambiguous on some devices):
-                    // the shared Siri guide steps first (backup,
-                    // line 104, charge limit, apply together),
-                    // then Spoofing, the Apple Intelligence
-                    // toggle, and Join Waitlist.
                     let siriCount = SiriManualGuide.plistSteps.count
                     ForEach(Array(SiriManualGuide.plistSteps.enumerated()), id: \.offset) { index, stepText in
                         step(index + 1, wtLang.tr(stepText))
@@ -102,9 +82,6 @@ struct TutorialsView: View {
 
             WTSectionCard(header: wtLang.tr("Guide D — VPN (WireGuard Loopback tunnel)"), footer: wtLang.tr("Already have LocalDevVPN installed? Connecting it works too — Loopback is the replacement now that Local Dev VPN is gone from the App Store.")) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Bundled tutorial video (vpn-loopback.mp4,
-                    // offline from the app bundle). Hidden entirely
-                    // when the resource is missing — steps only.
                     if let vpnPlayer {
                         VideoPlayer(player: vpnPlayer)
                             .frame(height: 300)

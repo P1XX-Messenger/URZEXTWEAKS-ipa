@@ -4,22 +4,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - PosterBoard wallpaper maker page
-//
-// Builds a PosterBoard wallpaper on-device from a photo or a
-// video and installs it through PosterBoardManager — the same
-// grant / copy / verify / receipt path as a .tendies import.
-//
-//   - Video: the first 12 seconds, sampled at most 30 fps,
-//     frames as JPEGs played by a CAKeyframeAnimation. Loop
-//     plays the animation forwards and backwards.
-//   - Photo: a single still frame. This is the natural
-//     adaptation of the video path and has not been
-//     device-tested yet — the maker logs that when one is
-//     built, so a bad result is reported, not silently kept.
-//
-// The page renders as Liquid Glass cards (WTGlassPage /
-// WTSectionCard), like every other page since v3.8. All strings
-// are English, like the rest of the app.
 
 struct PosterBoardMakerView: View {
     @EnvironmentObject private var wtLang: WTLangStore

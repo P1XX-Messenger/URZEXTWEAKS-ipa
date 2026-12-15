@@ -1,104 +1,9 @@
-// WTLangRound2.swift — WorkTweaks round-2 string additions
-//
-// GENERATED FILE — do not hand-edit. Source data: translation JSONs
-// in /tmp/wt-r2/ (translations.json, keys.json). Regenerate with
-// /tmp/wt-r2/gen_swift.py if the JSONs change.
-// See thermal-di-build-2/BUILD-NOTES-TRANSLATIONS.md for coverage,
-// validation results, and the flagged items.
-//
-// WHAT THIS FILE IS (59 English keys, from 11 parts):
-//  - Show Supervision Mode (PATCHES-A.md §7): 9 keys
-//  - WebClip icon pack (BUILD-NOTES-WEBCLIP.md §6 / PATCHES-WEBCLIP.md §6): 12 keys
-//  - Deploy Package File Subscriptions (BUILD-NOTES-DEPLOY.md §6): 6 keys
-//  - System language (BUILD-NOTES-SYSTEMLANG.md §6): 2 keys
-//  - Icon-pack credit (BUILD-NOTES-ICONPACK.md §6): 6 keys
-//  - Fix round 2 (2026-12-10): 5 keys — Disable Thermal IC warning +
-//    Disable Supervision Mode (added by hand-edit; /tmp/wt-r2 generator
-//    source was not present in this worktree).
-//  - Disable OTA (fix round 3, 2026-12-10, builder D): 9 keys —
-//    added by script /tmp/add_ota_strings.py (same hand-edit
-//    situation as fix round 2).
-//  - Fix round 4 (2026-12-10, builder E): 2 keys — manual-restart
-//    notice + photo-backup-only-on-iOS-27 note. Indonesian only;
-//    the other 17 non-English languages fall back to English
-//    (tr() returns the key when missing — WTLang.swift).
-//  - Share Log (fix round 4, 2026-12-10, builder G): 1 key —
-//    Log tab share button (added by hand-edit; same hand-edit
-//    situation as fix round 2). Translated in all 15 tables.
-//  - Fix round 4 item 20 (2026-12-10, builder L): 5 keys —
-//    Battery footer without the false "iOS 27 reads fully"
-//    sentence + Jetsam About/footer (osanalytics store,
-//    DiagnosticLogs not openable) + Cache Cleaner "emptied"
-//    result lines. 13 tables (id, vi, ru, zh-Hans, ar, pt-BR,
-//    es, fr, ms, ms-BN, ro, zh-HK, ko-KP); fa + ur + eu +
-//    en-SG/en-PG/en-NG fall back to English for these 5 keys
-//    (same precedent as the Disable OTA keys in fa/ur).
-//
-// COVERAGE:
-//  - 13 non-English languages x 57 keys each (id, vi, ru, zh-Hans, ar,
-//    pt-BR, es, fr, ms, ms-BN, ro, zh-HK, ko-KP); fa + ur now at 39
-//    keys — the 9 Disable OTA keys, the 2 fix-round-4 item-5 keys
-//    and the 5 item-20 keys fall back to English there; Share Log
-//    is translated in fa + ur.
-//  - 2 keys are NOT in this file because they already exist, translated,
-//    in every table (verified by parsing WTLang.swift + WTLang20.swift):
-//      "%d selected" and "System" — reusing the existing values,
-//    not duplicated. (Round-1 convention: 38 = 42 minus 4 already present.)
-//  - en-SG / en-PG / en-NG: 1 British-spelling override each — only the
 //    icon-artwork key differs ("license" -> "licence"); every other
-//    round-2 key is identical in British English. All other keys fall
-//    back to English, which is the correct string for these languages.
-//  - ms-BN is a verbatim copy of ms (standard Malay). Needs a
-//    Brunei-speaker check (round-1 assumption, BUILD-NOTES-B.md §7.3).
-//
-// ⚠️ "Eu" is UNRESOLVED — NO eu entries in this file. The Basque table
-// in WTLang20.swift is a guess awaiting the user's word on what "Eu"
-// means. Do NOT add eu translations as confirmed until he says so.
-// (The task brief listed "19 confirmed languages" but named 18:
-// 8 existing + 7 new non-English + 3 English variants. eu is the
-// 19th only if confirmed — it is not, so 18 languages are covered here.)
-//
-// RULES HONOURED:
-//  - CacheExtra and Mobile Gestalt.plist stay English (no translations here).
-//  - Proper nouns never translated: WorkTweaks, Sandbox, MobileGestalt,
-//    Nugget, Cowabunga Lite, catwithabaloon, leminlimez, bundle IDs, file
 //    paths, GPL-3.0, Premium, Thermal, Dynamic Island, Local Dev VPN,
-//    WebClip, App Clips. "Deploy Package" follows each table's existing
-//    rendering (e.g. id "Deploy Paket", ms "Deploy Pakej",
-//    zh-Hans "部署安装包", zh-HK "部署套件", vi "Triển khai gói").
-//  - %@ / %d placeholders kept in the same order in every translation
-//    (validated by the generator; a mismatch fails the build of this file).
-//    (No round-2 key carries a placeholder except "%d selected", which
-//    is excluded as already translated — see above.)
-//  - "Supervision" follows each table's existing rendering (id "Supervisi",
-//    ms "Penyeliaan", fa "نظارت", ro "Supraveghere", ur "نگرانی",
-//    zh-HK "監管", ko-KP "감독"), except zh-Hans, which uses 监管 —
-//    Apple's term for a supervised device — while the existing
-//    "Supervision" key in the zh-Hans table reads 监督. Flagged in
-//    BUILD-NOTES-TRANSLATIONS.md §4; the user should confirm which
-//    form he wants everywhere.
-//  - fa uses Persian digits in literal numbers (e.g. "۳۵" for 35),
-//    per BUILD-NOTES-B.md §7.6; %d placeholders kept as-is.
-//  - ko-KP uses standard Korean; North-specific vocabulary NOT applied
-//    (BUILD-NOTES-B.md §7.4).
-//
-// REGISTRATION (see thermal-di-build-2/PATCHES-TRANSLATIONS.md):
-//  - Merge each newStrings2XX dict into its table at registration,
-//    new wins on overlap, e.g.:
-//      "id": id.merging(newStringsID).merging(newStrings2ID) { _, new in new },
-//    and the round-1 full tables the same way, e.g.:
-//      "ms": ms.merging(newStrings2Ms) { _, new in new },
-//  - Merge the 3 British additions into the round-1 override tables, e.g.:
-//      "en-SG": enSG.merging(enSG2) { _, new in new },
-//  - No project.pbxproj change needed (synchronized root group).
 
 import Foundation
 
 // MARK: - Round-2 additions (38 keys per language, + 9 Disable OTA
-// keys + 4 fix-round-4 keys in 13 tables, + 1 Share Log key in
-// 15 tables, + 5 item-20 keys in 13 tables — see header)
-//
-// Merge each dict into its table at registration (see PATCHES-TRANSLATIONS.md).
 
 extension WTStrings {
     // Round-2 strings for Indonesian — 57 keys
@@ -209,11 +114,6 @@ extension WTStrings {
         "No Pro packages yet — new Pro packages will appear here when they are ready.": "Belum ada paket Pro — paket Pro baru akan muncul di sini saat sudah siap.",
     ]
 
-    // Guide D — VPN tutorial strings (2026-12-12, hand-edit, same
-    // situation as the fix-round-2/3/4 keys above). Indonesian only;
-    // the other 18 non-English languages fall back to English
-    // (tr() returns the key when missing — WTLang.swift), same
-    // precedent as the fix-round-4 item-5 keys.
     static let newStrings3ID: [String: String] = [
         "Guide D — VPN (WireGuard Loopback tunnel)": "Panduan D — VPN (Terowongan Loopback WireGuard)",
         "WorkTweaks needs the local VPN tunnel for pairing, Airlift and partial restore.": "WorkTweaks butuh terowongan VPN lokal untuk pairing, Airlift, dan partial restore.",

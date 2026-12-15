@@ -6,20 +6,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - CA Playground layer editor
-//
-// On-device layer editor modelled on CAPlayground
-// (https://caplayground.mintlify.app): layers panel, canvas
-// preview, inspector, state switcher (Base / Locked / Unlock /
-// Sleep), and Export & Apply through the app's existing
-// PosterBoard path (CAPGExport -> installBuiltDescriptor).
-//
-// The preview renders the layer tree live (emitters animate,
-// gyro layers parallax with device tilt, keyframe animations
-// play). Export builds a real PosterBoard descriptor — see
-// CAPGExport for what the CAML can and cannot carry yet.
-//
-// The project lives in memory for this editing session only
-// (no save / load to disk yet).
 
 struct CAPGEditorView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -312,9 +298,6 @@ struct CAPGEditorView: View {
             return
         }
         let layer = CAPGLayer.make(kind: kind, canvas: canvas)
-        // A new layer goes on top when nothing is selected;
-        // with a layer selected it becomes its sublayer, like
-        // CAPlayground.
         if let selected = selectedID {
             project = project.addingSublayer(layer, to: selected)
         } else {
@@ -569,9 +552,6 @@ private struct CAPGLayerPreview: View {
     let isPlaying: Bool
     let selectedID: UUID?
     let onSelect: (UUID) -> Void
-    /// False when a parent positions this layer itself (children
-    /// of Transform / Replicator layers, whose coordinates are
-    /// relative to the parent frame, not the canvas).
     var positioned: Bool = true
 
     @State private var animOn = false
@@ -765,9 +745,6 @@ private struct CAPGLayerPreview: View {
         }
     }
 
-    /// One replicator instance: the source layer scaled, offset
-    /// and rotated by `i` steps, centered in the replicator
-    /// frame (coordinates are relative to that frame).
     private func replicatorCopy(of source: CAPGLayer, at i: Int) -> CAPGLayer {
         var copy = source
         let scale = 1 + layer.scaleStep * Double(i)

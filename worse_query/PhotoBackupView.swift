@@ -3,20 +3,6 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 // MARK: - Photo & video backup / restore (v6.1)
-//
-// "AFC" here is the name of this backup system, not a protocol:
-// the backup uses the standard photo picker, and the restore
-// uses the standard share sheet.
-//
-//   Backup Your Photos & Videos Here!  — pick photos/videos,
-//     Save -> they are copied into the `BackUP_Data` folder
-//     inside the app's local storage. Skippable.
-//   Your All BackUP Files Here!        — reads the photos and
-//     videos back from `BackUP_Data`, select some, Restore ->
-//     opens the share sheet, then Save to Photos.
-//
-// The folder lives in the app's Documents so it is visible in
-// the Files app as the WorkTweaks folder.
 
 enum PhotoBackupStore {
     /// The `BackUP_Data` folder inside the app's Documents.
@@ -245,9 +231,6 @@ private struct PhotoPicker: UIViewControllerRepresentable {
 
 // MARK: - Restore / browse
 
-/// "Your All BackUP Files Here!" — reads the photos and videos
-/// from `BackUP_Data`, select some, Restore opens the share
-/// sheet, then Save to Photos.
 struct PhotoRestoreView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @Environment(\.dismiss) private var dismiss

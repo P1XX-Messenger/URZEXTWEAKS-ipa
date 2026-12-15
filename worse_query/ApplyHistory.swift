@@ -1,10 +1,5 @@
 import Foundation
 
-/// One applied change, recorded for the "All data changed" history
-/// (Sandbox → Utilities → All data changed). Every menu that writes
-/// something to the device records one entry when its apply / flash
-/// succeeds: Tweaks (GestaltManager.apply), Airlift Passcode Themes,
-/// Airlift Wallet Cards.
 struct ApplyHistoryEntry: Codable, Identifiable {
     let id: UUID
     let date: Date
@@ -12,9 +7,6 @@ struct ApplyHistoryEntry: Codable, Identifiable {
     let detail: String
 }
 
-/// The apply history, persisted in UserDefaults (newest first when
-/// read). Kept to the latest 100 entries so it never grows without
-/// bound.
 enum ApplyHistory {
     private static let key = "wt.applyHistory"
     private static let maxEntries = 100

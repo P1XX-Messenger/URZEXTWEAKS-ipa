@@ -3,69 +3,6 @@ import Combine
 import AirliftFFI
 
 // MARK: - PosterBoard (wallpaper data store)
-//
-// PosterBoard (com.apple.PosterBoard) is the system app that
-// manages wallpapers and the Lock Screen. Its data lives in a
-// NORMAL Application data container, so everything here is
-// built on the app's proven App Data machinery — the shared
-// container scan (AppDataManager.shared), the fork's
-// pathleak / xattr primitives (ContainerSupport.swift), and
-// one sandbox extension on the container per operation (the
-// fork's consumeExtension pattern, exactly like App Data
-// browsing). The container root is never granted for
-// enumeration; it is found in the scan results.
-//
-// Inside the container the layout is:
-//   Library/Application Support/PRBPosterExtensionDataStore/
-//     <version>/                        (e.g. 61 — the EXISTING
-//                                        highest-numbered one)
-//       Extensions/
-//         com.apple.WallpaperKit.CollectionsPoster/descriptors/
-//           <UUID>/versions/1/contents/… (one folder per
-//                                        wallpaper)
-//
-// The apply flow follows mond's PosterBoard implementation
-// (helpers/posterboard/poster.swift):
-//   - the container identifier is com.apple.PosterBoard;
-//     mond searches the Application root first, then
-//     Data/InternalDaemon and Data/PluginKitPlugin, reading
-//     the container metadata plist when the xattr is absent —
-//     the same order is used here;
-//   - a .tendies package is a ZIP; descriptors inside it are
-//     found by the same layout rules mond uses (a "container"
-//     mirror layout, loose descriptor(s) folders, or a deep
-//     search for folders holding a descriptor identifier
-//     file);
-//   - each descriptor's internal identifier is randomized
-//     (the identifier file, the userInfo plist, Wallpaper.plist)
-//     exactly like mond's randomize_id;
-//   - the descriptor folder itself is copied into the
-//     descriptors folder under a FRESH UUID, so it can never
-//     clash with an existing wallpaper;
-//   - the SQLite store (PBFPosterExtensionDataStoreSQLite
-//     Database.sqlite3) is deliberately NOT touched — mond
-//     doesn't touch it either; SpringBoard rebuilds its view
-//     of the store on respring, which is why importing or
-//     deleting always ends with the respring prompt.
-// Deviations from mond, by design: mond identifies containers
-// only via the metadata plist (we lead with the App Data
-// scan's xattr identifier, the metadata plist is the
-// fallback); mond's reset deletes EVERY descriptor (we only
-// ever delete descriptors this app imported, tracked by
-// receipts in our App Group container); mond grants with
-// create:true helpers (we hold ONE grant on the container,
-// the App Data pattern); found descriptor folders are
-// de-duplicated before copying (mond's deep search can meet
-// the same folder twice — once through its container folder,
-// once directly).
-//
-// Fail-safe throughout: a refused grant, an unreadable
-// package, or a failed copy produces an honest state with
-// the real code/message, a partially copied descriptor is
-// removed again, and nothing claims success that did not
-// verify. Every step logs with a [PosterBoard] prefix.
-// Via Airlift writes those descriptors
-// through al_exploit_write_dir (Deploy's pattern).
 
 struct PosterBoardReceipt: Codable, Identifiable {
     /// The fresh-UUID folder name created for this descriptor.
@@ -83,10 +20,6 @@ struct PosterBoardReceipt: Codable, Identifiable {
     var id: String { descriptorUUID }
 }
 
-/// The two PosterBoard import methods (v8.0). Normal is the
-/// v7.0 method, unchanged. Via Airlift writes the descriptors
-/// through the Airlift exploit instead of the local
-/// sandbox-extension grant.
 enum PosterBoardMethod: String, CaseIterable, Identifiable {
     case normal
     case airlift
@@ -173,13 +106,6 @@ final class PosterBoardManager: ObservableObject {
         resolvePhase = "Scanning containers (pathleak)…"
     }
 
-    /// Resolve the PosterBoard container from the shared scan
-    /// (plus mond's fallback roots), then read the data-store
-    /// status under one grant. A no-scan Airlift resolution
-    /// (resolvedViaAirlift with no store version yet) may be
-    /// re-resolved here — that is how the page learns the
-    /// store version locally when the user switches back to
-    /// Normal.
     func resolve() {
         guard !resolveInFlight, !isBusy else { return }
         if case .ready = state, !(resolvedViaAirlift && storeVersion == nil) { return }
@@ -241,20 +167,6 @@ final class PosterBoardManager: ObservableObject {
         }
     }
 
-    /// mond's search: the Application scan first (xattr
-    /// identifier, then the metadata plist for candidates
-    /// whose xattr could not be read), then pathleak
-    /// enumeration of the InternalDaemon and PluginKitPlugin
-    /// roots with the same two identification methods, then a
-    /// direct pathleak enumeration of the Application
-    /// containers root itself. That last step is the iOS 27.3
-    /// fallback: on 27.3 the shared scan can come back empty
-    /// or stale and the PosterBoard container is not found
-    /// ("Could not find container for com.apple.PosterBoard"
-    /// — the same failure Pocket Poster reports there), so the
-    /// page re-enumerates the Application root on its own
-    /// instead of trusting the scan alone. Slow, but it only
-    /// runs after every other source missed.
     private func findContainer(in scanned: [AppContainer]) -> String? {
         if let hit = scanned.first(where: { $0.bundleID == Self.posterBoardBundleID }) {
             print("[PosterBoard] container found in the App Data scan: \(hit.path)")
@@ -273,9 +185,6 @@ final class PosterBoardManager: ObservableObject {
         return nil
     }
 
-    /// Enumerate one container root with pathleak and identify
-    /// each child by xattr, then by its metadata plist.
-    /// Returns the PosterBoard container path, if found there.
     private func searchRoot(_ root: String) -> String? {
         setPhase("Searching \(root)…")
         print("[PosterBoard] searching \(root)…")
@@ -295,9 +204,6 @@ final class PosterBoardManager: ObservableObject {
         return nil
     }
 
-    /// mond's identification fallback: the container's
-    /// metadata plist (hidden name first, then the plain one),
-    /// key MCMMetadataIdentifier, read under one grant.
     static func metadataIdentifier(atPath path: String) -> String? {
         let handle = consumeExtension(path)
         guard handle > 0 else { return nil }
@@ -317,9 +223,6 @@ final class PosterBoardManager: ObservableObject {
         return nil
     }
 
-    /// Read the data-store status (version folder + descriptor
-    /// count) under one grant on the container. Also used to
-    /// refresh after an import or delete.
     private func refreshStatus() {
         guard let containerPath else { return }
         let handle = consumeExtension(containerPath)
@@ -345,12 +248,6 @@ final class PosterBoardManager: ObservableObject {
         print("[PosterBoard] ready — store version \(version), \(descriptorCount) descriptor(s)")
     }
 
-    /// After a no-scan Airlift import, try once to read the
-    /// store version under a local grant (iOS 26/27) so later
-    /// imports know it — but never block the page when the
-    /// grant is refused (iOS 17/18): the import already
-    /// succeeded and the page stays usable. Leaves the state
-    /// alone, unlike refreshStatus().
     private func tryRefreshStoreVersion() {
         guard let containerPath else { return }
         let handle = consumeExtension(containerPath)
@@ -377,13 +274,6 @@ final class PosterBoardManager: ObservableObject {
         return numeric.max { (Int($0) ?? 0) < (Int($1) ?? 0) }
     }
 
-    /// The data-store version carried by a .tendies package's
-    /// container layout — the highest numeric folder under
-    /// PRBPosterExtensionDataStore, in the package's
-    /// container/ mirror or a top-level Library/ mirror.
-    /// Nil for loose-descriptor packages: they carry no
-    /// version, so the version must come from local
-    /// resolution instead. Never invented, only read.
     private static func storeVersion(in staging: URL) -> String? {
         let fm = FileManager.default
         let roots = [
@@ -423,10 +313,6 @@ final class PosterBoardManager: ObservableObject {
 
     // MARK: Import
 
-    /// Import one .tendies package. The completion reports
-    /// whether at least one descriptor was written and
-    /// verified (the view then offers the respring prompt).
-    /// Normal is the v7.0 import, unchanged.
     func importPackage(url: URL, method: PosterBoardMethod = .normal, completion: @escaping (Bool) -> Void) {
         guard let containerPath, let version = storeVersion,
               case .ready = state, !isBusy else {
@@ -453,73 +339,6 @@ final class PosterBoardManager: ObservableObject {
     }
 
     // MARK: Import via Airlift
-    //
-    // Same package flow as Normal (extract → find → receipt),
-    // but the copy step goes through the Airlift exploit
-    // instead of the local sandbox-extension grant — the
-    // Deploy via Airlift treatment (fix rounds 5–7), adapted
-    // to descriptors:
-    //
-    //   1. Descriptors always land under a FRESH UUID, so
-    //      nothing already in the store is ever overwritten:
-    //      there is nothing to back up and nothing to clear.
-    //      The receipt (imports.json) is the record, and
-    //      delete (local grant) is the removal path.
-    //   2. The destination folders are created locally under
-    //      the held grant first (the Normal import does
-    //      exactly this) — write_dir moves files into a
-    //      folder, it never creates one, and the FFI has no
-    //      mkdir primitive. On iOS 17/18 the grant is
-    //      refused, so the import fails honestly here instead
-    //      of attempting a write that cannot land.
-    //   3. Each target folder is canary-gated
-    //      (al_exploit_run, Deploy's shared helper) BEFORE
-    //      any write; a folder the canary does not confirm
-    //      is never written.
-    //   4. Descriptor files are grouped by parent
-    //      directory, each group staged FLAT (leaf names
-    //      only) and written with one al_exploit_write_dir
-    //      call whose target is that group's parent dir
-    //      (FFI target normalized /private/var/ → /var/,
-    //      Deploy's shared helper). Hidden files (leaf
-    //      starts with '.') are set aside and reported —
-    //      neither FFI path can carry them.
-    //   5. Every written file is size-checked against its
-    //      expected size; a descriptor with any failed file
-    //      is removed whole, so a partial wallpaper never
-    //      stays in the store.
-    //
-    // NO SCAN (fix round 8): the container comes from
-    // resolveViaAirlift (al_find_app_container over the
-    // tunnel), never from the App Data scan — so resolution
-    // no longer needs the escape, which cannot resolve the
-    // container on iOS 17/18 at all. The store version is
-    // then unknown until import time, when it is read from
-    // the package's container layout (storeVersion(in:)); a
-    // loose-descriptor package carries no version, so that
-    // import fails honestly and tells the user to use a
-    // container-layout package or let the page resolve from
-    // the scan first. (On iOS 17/18 the write itself still
-    // cannot run — see limit 1 below — but the page reaches
-    // the honest failure instead of being blocked at the
-    // scan.)
-    //
-    // HONEST LIMITS:
-    //   1. On iOS 17/18 the import cannot land: the
-    //      fresh-UUID folders cannot be created without a
-    //      local grant, and the FFI has no mkdir primitive.
-    //      (Deploy's files land there only because their
-    //      parent folders already exist in the target app.)
-    //      The one FFI primitive that could create a fresh
-    //      folder is al_exploit_inject_folder (a directory-
-    //      asset move onto a non-existent destination) —
-    //      Deploy removed it in round 5 because its rc=0
-    //      proves nothing and it silently fails on existing
-    //      folders; it was never proven for fresh folders,
-    //      so it is NOT used here.
-    //   2. The exact atc-side refusal reason is not
-    //      observable from the app — the FFI never reads
-    //      atc's post-FileComplete responses.
 
     func importViaAirlift(url: URL, completion: @escaping (Bool) -> Void) {
         guard let containerPath,
@@ -534,9 +353,6 @@ final class PosterBoardManager: ObservableObject {
         }
         isBusy = true
         lastResult = nil
-        // The store version may be nil here (no-scan
-        // resolution) — it is derived from the package at
-        // import time, never guessed.
         let version = storeVersion
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
@@ -561,13 +377,6 @@ final class PosterBoardManager: ObservableObject {
 
     // MARK: Install a wallpaper built here
 
-    /// Installs a descriptor folder built by PosterBoardMaker:
-    /// same grant / copy / verify / receipt path as a .tendies
-    /// import, so a made wallpaper is listed and deletable
-    /// exactly like an imported one. The builder already gave
-    /// the descriptor a fresh random ID, so — unlike imports —
-    /// the ID is NOT re-randomized here: the folder and file
-    /// names match the IDs inside the plists.
     func installBuiltDescriptor(folder: URL, name: String, completion: @escaping (Bool) -> Void) {
         guard let containerPath, let version = storeVersion,
               case .ready = state, !isBusy else {
@@ -637,10 +446,6 @@ final class PosterBoardManager: ObservableObject {
         var message = ""
     }
 
-    /// One import record for a descriptor written under a
-    /// fresh UUID. The stored relative path (store version
-    /// included) is what delete uses, so delete works for
-    /// descriptors from any extension.
     private static func receipt(ext: String, destName: String, version: String, sourcePackage: String) -> PosterBoardReceipt {
         PosterBoardReceipt(
             descriptorUUID: destName,
@@ -651,10 +456,6 @@ final class PosterBoardManager: ObservableObject {
         )
     }
 
-    /// One file of a descriptor, planned for the Airlift
-    /// write: where it comes from on disk, which folder it
-    /// belongs to inside the target container, and how big
-    /// it must be after the write (the size check).
     private struct PlannedFile {
         let source: URL
         let leaf: String
@@ -678,14 +479,6 @@ final class PosterBoardManager: ObservableObject {
         let files: [PlannedFile]
     }
 
-    /// Every regular file inside one descriptor folder, with
-    /// its parent inside the descriptor ("" at the top), its
-    /// leaf name, its size, and whether it is hidden (leaf
-    /// starts with '.'). Hidden files are listed so they can
-    /// be reported — neither FFI path can carry them
-    /// (write_dir skips them in Rust). Sizes are read here,
-    /// AFTER identifier randomization, because
-    /// re-serializing a plist can change its byte count.
     private static func descriptorFiles(in folder: URL, ext: String, destName: String, version: String) -> [PlannedFile] {
         let fm = FileManager.default
         var out: [PlannedFile] = []
@@ -718,14 +511,6 @@ final class PosterBoardManager: ObservableObject {
         return out
     }
 
-    /// Stage one parent folder's files FLAT (leaf names
-    /// only) into a fresh temp dir, ready for a single
-    /// al_exploit_write_dir call whose target is that
-    /// folder. Flat is a hard requirement: write_dir only
-    /// collects files sitting directly at the top level of
-    /// its source dir. The files are read from disk (unlike
-    /// Deploy's in-memory payloads), so a symlink resolves
-    /// to its target bytes. Nil when staging fails.
     private static func stageFlatFilesForAirlift(_ files: [PlannedFile]) -> URL? {
         let stageDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("posterboard-airlift-\(UUID().uuidString)", isDirectory: true)
@@ -760,10 +545,6 @@ final class PosterBoardManager: ObservableObject {
         }
         defer { try? fm.removeItem(at: staged.staging) }
 
-        // No-scan resolution leaves the store version unknown:
-        // read it from the package's container layout. A loose
-        // package carries no version — fail honestly instead
-        // of writing into a guessed store folder.
         let effectiveVersion = version ?? Self.storeVersion(in: staged.staging)
         guard let effectiveVersion else {
             print("[PosterBoard] Airlift import aborted — no store version in the package and none resolved locally")
@@ -781,11 +562,6 @@ final class PosterBoardManager: ObservableObject {
         }
         print("[PosterBoard] Airlift \(staged.packageName): \(total) descriptor(s) found")
 
-        // Plan every descriptor: fresh UUID, identifiers
-        // randomized like Normal (sizes are read AFTER
-        // randomization — re-serializing a plist can change
-        // its byte count), every regular file listed with
-        // its parent inside the descriptor and its size.
         var planned: [PlannedDescriptor] = []
         var hiddenTotal = 0
         for (ext, folders) in found {
@@ -797,20 +573,8 @@ final class PosterBoardManager: ObservableObject {
                 planned.append(PlannedDescriptor(ext: ext, destName: destName, files: files))
             }
         }
-        // A descriptor with no writable files (only hidden
-        // ones, or an empty folder) can never land — count
-        // it failed, without creating folders for it.
         let writableDescriptors = planned.filter { $0.files.contains { !$0.hidden } }
 
-        // 1. Hold the grant across the whole import (folder
-        // creation / canary / write / verification all need
-        // it — Deploy's pattern). When the grant is refused
-        // (iOS 17/18) the destination folders cannot be
-        // created at all — write_dir moves files into a
-        // folder, it never creates one, and the FFI has no
-        // mkdir primitive — so the import fails honestly
-        // here instead of attempting a write that cannot
-        // land and reporting it "Sent".
         let handle = consumeExtension(containerPath)
         let hadGrant = handle > 0
         print("[PosterBoard] Airlift grant for \(containerPath) -> \(handle)")
@@ -827,12 +591,6 @@ final class PosterBoardManager: ObservableObject {
             return outcome
         }
 
-        // 2. Create every destination parent folder locally
-        // under the grant (the Normal import does exactly
-        // this). Only empty folders for fresh UUIDs are
-        // created; nothing already in the store is touched.
-        // A descriptor whose tree cannot be created fails
-        // honestly and is never written.
         var createFailed: Set<String> = []
         for desc in writableDescriptors {
             let root = Self.descriptorsPath(container: containerPath, version: version, ext: desc.ext) + "/\(desc.destName)"
@@ -856,14 +614,6 @@ final class PosterBoardManager: ObservableObject {
         }
         let creatableDescriptors = writableDescriptors.filter { !createFailed.contains($0.destName) }
 
-        // 3. Canary-gate each target folder BEFORE any write
-        // (Deploy fix 7, shared helper). write_dir's rc=0
-        // proves only that FileComplete messages were sent —
-        // the FFI never reads atc's post-FileComplete
-        // responses — so a folder is only written after the
-        // FFI's own canary (al_exploit_run) confirms a write
-        // lands there. A folder the canary does not confirm
-        // is never written; its descriptor fails as a whole.
         "10.7.0.1".withCString { _ = al_set_target_host($0) }
         let pairingPath = PairingController.pairingFilePath()
         var groups: [String: [PlannedFile]] = [:]
@@ -884,13 +634,6 @@ final class PosterBoardManager: ObservableObject {
             canaryDetail[parent] = canary.detail
         }
 
-        // 4. Write one parent folder at a time (Deploy fix
-        // 5): each group stages its files FLAT (leaf names
-        // only) and goes through al_exploit_write_dir with
-        // the target set to that group's parent dir (FFI
-        // target normalized /private/var/ → /var/, Deploy
-        // fix 7). A folder the canary did not confirm is
-        // never written.
         var writeFailedParents: Set<String> = []
         var writeError: [String: String] = [:]
         for parent in groups.keys.sorted() {
@@ -924,12 +667,6 @@ final class PosterBoardManager: ObservableObject {
             }
         }
 
-        // 5. Verify every written file by size (Deploy fix
-        // 5): expected vs actual bytes in the Log. A
-        // descriptor with ANY failed file is removed whole
-        // — a partial wallpaper must never stay in the
-        // store. (No auto-restore: nothing pre-existed at
-        // a fresh UUID, so there is no original to restore.)
         var failedDescriptors: Set<String> = []
         for desc in creatableDescriptors {
             var ok = true
@@ -996,19 +733,11 @@ final class PosterBoardManager: ObservableObject {
         return outcome
     }
 
-    /// A package extracted into staging, ready for its
-    /// descriptors to be found and written. The caller owns
-    /// the staging dir and removes it.
     private struct StagedPackage {
         let staging: URL
         let packageName: String
     }
 
-    /// Read a .tendies package (ZIP check, entry read, safe
-    /// extraction into our own temp dir). Shared by the Normal
-    /// import and the Airlift import, so a bad package
-    /// is rejected exactly the same way by both. Returns nil
-    /// with the honest message when the package cannot be used.
     private func stagePackage(url: URL, message: inout String) -> StagedPackage? {
         let fm = FileManager.default
         let packageName = url.lastPathComponent
@@ -1064,9 +793,6 @@ final class PosterBoardManager: ObservableObject {
         let fm = FileManager.default
         var outcome = ImportOutcome()
 
-        // Imports are recorded so they can be listed and
-        // deleted again — without the records store there is
-        // no import (the same stance Deploy takes).
         guard Self.receiptsDirectory() != nil else {
             print("[PosterBoard] import aborted — the App Group container is unavailable")
             outcome.message = "The app's group container is unavailable, so the import could not be recorded. Nothing was written."
@@ -1148,10 +874,6 @@ final class PosterBoardManager: ObservableObject {
 
     // MARK: Delete
 
-    /// Delete one wallpaper this app imported: its descriptor
-    /// folder is removed under a fresh grant and its record
-    /// is dropped. Descriptors the app did not import are
-    /// never offered here and never touched.
     func delete(receipt: PosterBoardReceipt, completion: @escaping (Bool) -> Void) {
         guard let containerPath, !isBusy else {
             completion(false)
@@ -1204,12 +926,6 @@ final class PosterBoardManager: ObservableObject {
 
     // MARK: Package layout (mond's find_descriptors)
 
-    /// Find descriptor folders inside an extracted package.
-    /// Returns extension id → descriptor folder URLs, using
-    /// mond's layout rules: a "container" mirror layout, loose
-    /// descriptor(s) / video-descriptor(s) folders, or a deep
-    /// search for descriptor containers and for folders that
-    /// hold a descriptor identifier file.
     private static func findDescriptors(in root: URL) -> [String: [URL]] {
         let fm = FileManager.default
         var result: [String: [URL]] = [:]
@@ -1271,10 +987,6 @@ final class PosterBoardManager: ObservableObject {
             }
         }
 
-        // De-duplicate: the deep search can meet the same
-        // folder twice (once through its container folder,
-        // once directly), and importing it twice would create
-        // two copies of one wallpaper.
         var seen = Set<String>()
         for ext in Array(result.keys) {
             result[ext] = result[ext]?.filter { seen.insert($0.standardizedFileURL.path).inserted }
@@ -1315,10 +1027,6 @@ final class PosterBoardManager: ObservableObject {
 
     // MARK: Identifier randomization (mond's randomize_id)
 
-    /// Give the descriptor a fresh internal identifier so it
-    /// cannot clash with an existing wallpaper: the identifier
-    /// file gets the new number as text, and the two plists
-    /// that carry the identifier get the same value.
     private static func randomizeIdentifier(in folder: URL) {
         let newID = Int.random(in: 9999...99999)
         let fm = FileManager.default

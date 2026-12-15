@@ -48,26 +48,9 @@ struct ThermalEvent: Identifiable {
 }
 
 final class BatteryDiagnostics: ObservableObject {
-    /// Parent of every SystemGroup container (identifier-named
-    /// dirs AND UUID-named dirs). Enumerated at load time to
-    /// find the powerlog directory — its name is a UUID, so it
-    /// cannot be spelled as a constant.
     static let systemGroupParent = "/private/var/containers/Shared/SystemGroup"
-    /// Filenames tried inside a discovered BatteryLife dir, in
-    /// order. CurrentPowerlog.PLSQL is the live database; the
-    /// PowerLog.PLSQL spelling is the legacy name.
     static let databaseFileNames = ["CurrentPowerlog.PLSQL", "PowerLog.PLSQL"]
 
-    /// Ordered (directory, filename) candidates, tried in order
-    /// until a grant returns a positive handle AND the file exists.
-    /// These are only the STATIC fallbacks now: the discovered
-    /// SystemGroup directory (see discoverPowerlogDir) is tried
-    /// first. (1) SystemGroup, spelled with the group identifier
-    /// — kept in case some iOS does use the identifier as the
-    /// directory name. (2)/(3) The /var/mobile/Library locations
-    /// (PowerLog.PLSQL, then CurrentPowerlog.PLSQL) — the iOS 9-era
-    /// location, kept as a last resort; /var/mobile/Library is not
-    /// a container, so a grant there is expected to fail -5/-6.
     static let databaseCandidates: [(dir: String, file: String)] = [
         ("/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.powerlog/Library/BatteryLife", "CurrentPowerlog.PLSQL"),
         ("/private/var/mobile/Library/BatteryLife", "PowerLog.PLSQL"),
@@ -108,14 +91,7 @@ final class BatteryDiagnostics: ObservableObject {
 
     private var snapshotDir: URL?
 
-    /// The powerlog (directory, filename) found by enumerating
-    /// the SystemGroup parent, when discovery succeeded. Tried
-    /// first on every load; nil until the first successful
-    /// discovery. Kept in memory only — a relaunch rediscovers.
     private var discoveredDir: (dir: String, file: String)?
-    /// The slow pathleak fallback runs at most once per page
-    /// lifetime: it scans the full inode range like the App Data
-    /// scan, so retrying it on every tap would burn minutes.
     private var didAttemptPathleakDiscovery = false
 
     deinit {
@@ -138,10 +114,6 @@ final class BatteryDiagnostics: ObservableObject {
     }
 
     private func performLoad() {
-        // Discover the real powerlog directory first: its
-        // SystemGroup directory is UUID-named, so no constant
-        // can spell it. A cached discovery is reused; otherwise
-        // the static chain is all there is.
         if discoveredDir == nil {
             let found = Self.discoverPowerlogDir(pathleakAllowed: !didAttemptPathleakDiscovery)
             discoveredDir = found.dir
@@ -153,9 +125,6 @@ final class BatteryDiagnostics: ObservableObject {
         let candidates: [(dir: String, file: String)] =
             (discoveredDir.map { [$0] } ?? []) + Self.databaseCandidates
 
-        // Try each candidate in order until one grants AND its
-        // database file exists. Every attempt is logged with its
-        // code so the Log shows exactly which candidate resolved.
         var lastCode: Int64 = -1
         var tried: [String] = []
         var resolved: (dir: String, file: String, handle: Int64)?
@@ -234,26 +203,6 @@ final class BatteryDiagnostics: ObservableObject {
 
     // MARK: Discovery
 
-    /// Find the real powerlog directory by enumerating the
-    /// SystemGroup parent and returning the first child whose
-    /// Library/BatteryLife holds a powerlog database. Returns
-    /// the (directory, filename) pair plus whether the slow
-    /// pathleak fallback ran.
-    ///
-    /// Fast path: a parentdir grant on the SystemGroup parent
-    /// (consumeExtension + contentsOfDirectory — the same
-    /// mechanism as the Sandbox Escape page's "Get Paths
-    /// (parentdir)", which the fork says works on "AppGroup and
-    /// System on 27.x"). The grant covers the whole subtree, so
-    /// the BatteryLife probe below each child reads true.
-    ///
-    /// Slow path: when the parent grant is refused, the fork's
-    /// pathleak scan of the parent (wtPathleakChildren — the
-    /// same scan App Data uses, minutes over the full inode
-    /// range) lists the children without any grant, and each
-    /// child's BatteryLife dir is then probed with its own short
-    /// grant. Runs at most once per page lifetime (see
-    /// didAttemptPathleakDiscovery) — the caller gates it.
     private static func discoverPowerlogDir(pathleakAllowed: Bool) -> (dir: (dir: String, file: String)?, didPathleak: Bool) {
         let fm = FileManager.default
 

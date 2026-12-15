@@ -4,15 +4,6 @@ import SwiftUI
 
 // MARK: - The island pill
 
-/// The Dynamic Island itself: a black capsule sized from
-/// whatever container it overlays (the whole phone frame
-/// — bezel included — so the same geometry works for the
-/// generic frame and for the icon-pack slots, whose
-/// bezel is drawn by IconPackPhoneSlot itself).
-/// Width 32% of the container, height 30% of its width,
-/// centre 10.5% of the container width below the top —
-/// that puts the pill top ~11 pt below the screen top on
-/// a 393 pt-wide phone, where the real island sits.
 struct DynamicIslandPill: View {
     var body: some View {
         GeometryReader { geo in
@@ -37,11 +28,6 @@ struct DynamicIslandPhoneFrame: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
-            // Bezel thickness, as a fraction of the frame
-            // width: 3% each side, so the screen rect is
-            // 94% wide and the island geometry in
-            // DynamicIslandPill (measured from the frame
-            // top) lands on the screen in the right place.
             let bezel = width * 0.03
             ZStack {
                 RoundedRectangle(cornerRadius: width * 0.11, style: .continuous)
@@ -70,21 +56,6 @@ struct DynamicIslandPhoneFrame: View {
 
 // MARK: - The RestoreMode screen, notch removed
 
-/// The user's restore-mode photo, asset "RestoreMode",
-/// is a NOTCH iPhone on the white Apple-logo restore
-/// screen — so the photo is never displayed as-is.
-/// Only its screen is used: cropped out at runtime,
-/// below the notch and inside the bezel.
-///
-/// Measured on RestoreMode.jpg (640x1318, the asset
-/// catalog file): the white screen runs x 56...585, the
-/// notch hangs down to y 137, the bottom bezel starts at
-/// y 1203, and the photo is tilted ~1 degree (the left
-/// bezel edge drifts ~19 px from top to bottom). This
-/// rect stays inside the screen on all sides with
-/// margin, so no bezel sliver and no notch survives it.
-/// The crop keeps the Apple logo + progress bar — the
-/// whole screen content that belongs there.
 enum RestoreModeScreen {
     static let screenRect = CGRect(x: 80, y: 160, width: 480, height: 1020)
 
@@ -96,15 +67,6 @@ enum RestoreModeScreen {
     }
 }
 
-/// The restore screen inside a Dynamic Island phone
-/// frame. Drop-in replacement for the old bare
-/// `Image("RestoreMode")` at every warning-card site.
-/// The cropped screen is computed once and cached.
-/// The frame's bezel is BLACK in both modes (fix round
-/// 6, item 2 — the user wants the frame black in light
-/// mode too; fix round 8, item 5 — every frame is black
-/// now); the screen content itself (Apple logo +
-/// progress bar) is unchanged.
 struct RestoreModeInDynamicIslandFrame: View {
     private static let screenImage: UIImage? = RestoreModeScreen.croppedImage()
 
@@ -115,26 +77,6 @@ struct RestoreModeInDynamicIslandFrame: View {
 
 // MARK: - Bare screenshots (Disable OTA)
 
-/// A bare screenshot asset — a full-screen capture with
-/// no phone in it — shown inside the Dynamic Island
-/// phone frame. For the Disable OTA menu (items 22/24,
-/// built by another builder in this round):
-///
-///   * AFTER slot only — wrap the after asset:
-///         ScreenPhotoInDynamicIslandFrame(assetName: "<OTA after asset>")
-///     The after photo (5A0B4FD0, "iOS is up to date")
-///     is a bare 1170x2532 screenshot: no frame, no
-///     island. This puts it in the frame with the island
-///     over its status-bar centre, where the real island
-///     sits. Its screen content is untouched.
-///   * BEFORE slot — do NOT wrap it. The before photo
-///     (C2356E9D, "iOS 26.7.1" update available) is
-///     already a photo of a Dynamic Island iPhone — it
-///     shows the island itself. Wrapping it would
-///     double-frame it (a phone inside a phone).
-///   * The before photo's outer background is item 24's
-///     job ("remove outer background so only the phone
-///     frame + Dynamic Island show"), not this view's.
 struct ScreenPhotoInDynamicIslandFrame: View {
     /// Asset catalog image name of the bare screenshot.
     let assetName: String

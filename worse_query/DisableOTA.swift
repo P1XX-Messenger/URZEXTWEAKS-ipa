@@ -6,14 +6,7 @@ import Combine
 
 // MARK: - Disable OTA menu
 
-/// Normal feature: NO high-risk label, NO free-use limit,
-/// NO premium gate (user order). Gated only by the photo/video
-/// backup on iOS 27. The engine writes the whole daemon dict
-/// (OTA labels on, remembered thermal selection kept) — there
-/// is no per-feature state backup any more. No method line in
 /// the menu (the credit + license stay in License & Credits).
-/// The device does NOT reboot: after success the user restarts
-/// manually, same as every other partial restore in this app.
 struct DisableOTAView: View {
     @EnvironmentObject private var wtLang: WTLangStore
     @StateObject private var lockStore = WSFeatureLockStore()
@@ -96,17 +89,10 @@ struct DisableOTAView: View {
                     .padding(.vertical, 10)
                 }
             }
-            // The photo box shows on iOS 27: Apply needs a photo/video
-            // backup first (the manual local backup — the partial
-            // restore itself touches no media).
             WSPhotoBackupBoxView(lockStore: lockStore)
 
             WTSectionCard {
-                // New engine (PartialRestore26): writes the whole
-                // daemon dict (OTA labels on, remembered thermal
-                // kept); an absent file builds from empty.
                 PartialRestoreApplySection(
-                    feature: nil,
                     alertTitleKey: "Disable OTA",
                     makeWSFeature: { WSBlockOTAFeature() }
                 )

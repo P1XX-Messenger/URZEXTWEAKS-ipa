@@ -2,29 +2,7 @@ import SwiftUI
 import UIKit
 
 // MARK: - Tweaks tab (v8.0 fix: Library-style single column)
-//
-// The tab is one scrolling column, Library/Sileo-inspired but
-// built fresh on the v7.0 material (WTGlassCard surfaces,
-// language-theme accent, current fonts): a header block
-// (kicker + big title + subtitle), a search capsule, a
-// featured Dynamic Island card, category rows that open one
-// category's tweaks, then the Apply / Respring / Revert
-// actions and footer links. The old v3.0 two-column split —
-// a scrolling tweak column beside a fixed 150pt Sections
-// card — is gone: at Large Text it already broke (labels
-// truncated, cards sliding behind the tab bar), and the
-// v8.0 revamp left it visually unchanged. The new layout is
-// single-column at every text size. Toggles mutate the
-// in-memory MobileGestalt dictionary immediately; "Apply
-// Tweaks" persists it. Every tweak keeps its own SF Symbol
-// (see TweakCatalog.presentation), rendered uniformly as a
-// plain accent-colored icon. The tab starts LOCKED until
-// "Start Tweaks Feature" is turned on in the Sandbox tab
-// (wt.tweaksFeatureEnabled).
 
-/// The sections of the Tweaks tab's category rows.
-/// All = the full catalog; Apply/Revert holds the action cards
-/// instead of tweaks.
 enum TweakSection: String, CaseIterable, Identifiable {
     case all, dynamicIsland, tweaks, appleIntelligence, addFeature, applyRevert
     case ipados, display, internalFeatures
@@ -60,23 +38,6 @@ enum TweakSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which section each catalog tweak belongs to — exactly one per
-/// tweak, keyed by tweak id. The union of Dynamic Island /
-/// Apple Intelligence / iPadOS / Display / Internal / Tweaks /
-/// Add feature is the full 24-tweak catalog. The groupings only
-/// regroup existing tweaks: iPadOS holds the iPad-related ones
-/// (iPadOS Mode, iPad apps, Stage Manager, Apple Pencil);
-/// Display holds the screen ones (Always On Display, vibrancy,
-/// wallpaper parallax, Liquid Glass low-performance mode,
-/// PWM); Internal holds the Apple-internal ones (Security
-/// Research Device mode, internal storage view, Apple internal
-/// install, internal features). Tweaks keeps the two that fit
-/// no new box (boot/shutdown chime, region restrictions) next
-/// to the Custom Device Name / Custom Region Model / Persist
-/// cards that already live there; Add feature keeps the
-/// hardware additions (Camera Control, Action Button, charge
-/// limit, Tap to Wake, Collision SOS) with the Lock Screen
-/// Footnote card.
 enum TweakCategory {
     static let sectionByID: [String: TweakSection] = [
         // Dynamic Island
@@ -118,10 +79,6 @@ enum TweakCategory {
 }
 
 struct TweaksView: View {
-    // Not @ObservedObject on purpose: this view never displays console
-    // output (it only appends one line after Apply). Observing it made
-    // every log flush re-render the whole tweak list, which re-ran
-    // every tweak's read() — a self-sustaining lag/spam loop.
     let console: Console
     @ObservedObject var manager: GestaltManager
     @EnvironmentObject private var wtLang: WTLangStore
@@ -154,9 +111,6 @@ struct TweaksView: View {
         }
     }
 
-    /// The section the Aesthetic UI shows (its Sections card
-    /// selects it). Scoped to that UI — the New UI browses by
-    /// category instead and never reads this.
     @State private var aestheticSelectedSection: TweakSection = .all
     /// Mascot master switch (fix round 10, Task F): the locked
     /// page's Tweaky greeting hides when mascots are off.
@@ -166,10 +120,6 @@ struct TweaksView: View {
     @State private var infoMessage: String = ""
     @State private var showRevertConfirm = false
     @State private var applyCelebration = ApplyCelebrationOverlay()
-    /// Search: the toolbar button presents a dedicated
-    /// full-screen search cover with its own header and results
-    /// list, so the page underneath is never remeasured or
-    /// overlapped while searching.
     @State private var searchActive = false
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
@@ -209,27 +159,10 @@ struct TweaksView: View {
             // snapping (v8.0 menu motion).
             .animation(.wtMenu, value: tweaksEnabled)
             .animation(.wtMenu, value: uiVersionRaw)
-            // Fix round 10, item 2: always inline, no large
-            // title for any UI now. The Aesthetic UI kept the
-            // v7.0 large title, but the device screenshot
-            // (2026-12-10) proves it overlaps the first cards
-            // at DEFAULT text size too — the two-column HStack
-            // is not a ScrollView, so the large title has
-            // nothing to inset against and floats over the
-            // cards. The big "WorkTweaks" title now lives in
-            // the content instead (aestheticTwoColumnView),
-            // like the New UI's own header block. The
-            // navigation bar keeps the toolbar (search /
             // refresh / tutorials / license) only; the
-            // Aesthetic title is empty so it never duplicates
-            // the in-content title.
             .navigationTitle(uiVersion == .aesthetic ? "" : "WorkTweaks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Search is a New/Aesthetic UI feature — the
-                // Simple UI (v1) never had it (v7.0 rule). Only
-                // when the menus are actually open (same gate as
-                // the body: master switch AND iOS in range).
                 if tweaksEnabled && SupportInfo.tweaksMenuUnlocked && uiVersion != .simple {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Button {
@@ -323,10 +256,6 @@ struct TweaksView: View {
         private var window: UIWindow?
         private var hideWorkItem: DispatchWorkItem?
 
-        /// Shows the celebration for ~2.5s, then fades it out
-        /// on its own. A fresh window is built on every show,
-        /// so the burst animation always replays from the
-        /// start on every Apply.
         func show() {
             hideWorkItem?.cancel()
             hide()
@@ -341,26 +270,16 @@ struct TweaksView: View {
             // confirmationDialog (UIAlertController) lives.
             window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue + 1)
             window.backgroundColor = .clear
-            // The window never takes a tap: the dialog
-            // underneath stays fully tappable, and so does
-            // everything else on screen.
             window.isUserInteractionEnabled = false
             let host = UIHostingController(rootView: ApplyCelebrationOverlayView())
             host.view.backgroundColor = .clear
             host.view.isUserInteractionEnabled = false
             window.rootViewController = host
             self.window = window
-            // isHidden = false is enough to show it —
-            // deliberately NOT makeKeyAndVisible, so the app
-            // window keeps key status and the dialog keeps
-            // working exactly as before.
             window.isHidden = false
             let workItem = DispatchWorkItem { [weak self] in
                 guard let self, let window = self.window else { return }
                 UIView.animate(withDuration: 0.35, animations: { window.alpha = 0 }) { [weak self] _ in
-                    // Only hide if this is still the current
-                    // window — a newer show() may have replaced
-                    // it while the fade was in flight.
                     guard let self, self.window === window else { return }
                     self.hide()
                 }
@@ -377,11 +296,6 @@ struct TweaksView: View {
         }
     }
 
-    /// The full-screen icon field hosted in the overlay
-    /// window. Each icon pops in from its own spot with a
-    /// staggered spring; positions and sizes are fixed screen
-    /// fractions, so the layout is the same on every device
-    /// and fills the whole screen, dialog area included.
     private struct ApplyCelebrationOverlayView: View {
         /// (emoji, x fraction of screen width, y fraction of
         /// screen height, font size)
@@ -457,15 +371,8 @@ struct TweaksView: View {
 
     // MARK: Locked state (v2.0)
 
-    /// The locked screen's content (mascot greeting, lock,
-    /// explanation, go-to-Sandbox button) without the
-    /// centering Spacers — shared by the portrait and
-    /// landscape branches below, so the two can never drift.
     private var lockedContent: some View {
         Group {
-            // Tweaky greets the user on the locked page
-            // (v8.0 revamp) — the lock itself stays below.
-            // Hidden when mascots are off (fix round 10, Task F).
             if mascotsEnabled {
                 TweakyMascot(size: 64)
             }
@@ -482,10 +389,6 @@ struct TweaksView: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    // iOS-locked (not the master switch): the
-                    // worse_query escape is patched on this iOS
-                    // version, so there is nothing to turn on —
-                    // no button to Sandbox, it would be a dead end.
                     Text(wtLang.tr("Tweaks need iOS 27.0 developer beta 1 through iOS 27.3 beta 1 — the worse_query escape is patched on this iOS version."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -544,16 +447,6 @@ struct TweaksView: View {
     }
 
     // MARK: Library-style layout (v8.0 fix)
-    //
-    // One scrolling column at every text size — no fixed side
-    // column, so Large Text can never squeeze it: header block,
-    // status, search capsule, featured card, category rows,
-    // Apply/Revert actions and links. Same cards,
-    // same toggles, same actions; only the arrangement changes.
-    // The old v3.0 two-column split (a scrolling tweak column
-    // beside a fixed 150pt Sections card) is gone: at Large
-    // Text it already broke, and the v8.0 revamp left it
-    // visually unchanged.
 
     private var libraryView: some View {
         ScrollView {
@@ -581,12 +474,6 @@ struct TweaksView: View {
 
                 footerLinks.wtScrollReveal()
 
-                // Bottom clearance so the last card is never
-                // hidden behind the floating tab bar — taller
-                // in landscape, where the short viewport
-                // leaves the pill covering more of the page
-                // (see WTTabBarClearance); portrait keeps
-                // its 32pt.
                 Color.clear.frame(height: WTTabBarClearance.height(verticalSizeClass: verticalSizeClass, dynamicTypeSize: dynamicTypeSize, portrait: 32))
             }
             .padding(.horizontal, 16)
@@ -607,10 +494,6 @@ struct TweaksView: View {
         }
     }
 
-    /// The Large Text layout: every card full-width in one
-    /// scrolling column, with bottom clearance taller than
-    /// the floating tab bar so the last card is never hidden
-    /// behind it.
     private var aestheticSingleColumnView: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -709,9 +592,6 @@ struct TweaksView: View {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
     }
 
-    // Mini identity card at the top of the right column: app
-    // name, version, device model, and iOS version + build.
-    // Quiet and display-only — no buttons.
     private var identityMiniCard: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("WorkTweaks")
@@ -776,10 +656,6 @@ struct TweaksView: View {
         .wtGlassCard(cornerRadius: 16)
     }
 
-    // Menus quick-access card at the bottom of the right column:
-    // navigation rows styled like the Sections rows, but plain —
-    // they switch tabs instead of selecting a section. App Data
-    // lives in the Sandbox tab's Utilities menu.
     private var menusCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(wtLang.tr("Menus"))
@@ -816,10 +692,6 @@ struct TweaksView: View {
         .buttonStyle(.plain)
     }
 
-    /// The search capsule: a glass pill that opens the
-    /// full-screen search cover (an empty query shows the full
-    /// catalog). The capsule is the "All" entry point now that
-    /// the Sections card is gone.
     private var searchCapsule: some View {
         Button {
             SoundEffects.playTap()
@@ -867,10 +739,6 @@ struct TweaksView: View {
         }
     }
 
-    /// The featured card: the Dynamic Island tweak with its
-    /// description, a toggle to turn it on right here, an
-    /// arrow that opens its explanation, and the subtype
-    /// picker under it.
     private func featuredCard(tweak: GestaltTweak) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
@@ -882,9 +750,6 @@ struct TweaksView: View {
                     .tracking(1.2)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 0)
-                // A large Dynamic Island mark as the card's
-                // visual, standing in for the reference's chip
-                // illustration.
                 Image(systemName: "capsule.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(Color.accentColor.opacity(0.85))
@@ -928,11 +793,6 @@ struct TweaksView: View {
 
     // MARK: Browse by category
 
-    /// The browsable categories: every section that holds
-    /// tweaks, most-used first. Apply/Revert is an action, not
-    /// a category, so it gets its own section below instead of
-    /// a row here. "All" lives in the search capsule (an empty
-    /// query shows the full catalog).
     private var browseCategories: [TweakSection] {
         [.dynamicIsland, .appleIntelligence, .ipados, .display, .internalFeatures, .tweaks, .addFeature]
     }
@@ -952,13 +812,6 @@ struct TweaksView: View {
         }
     }
 
-    /// One category row: icon in a tinted square, title,
-    /// tweak count, chevron — as in the reference. The whole
-    /// row is the tap target: contentShape(Rectangle()) makes
-    /// the Spacer's empty middle tappable too — without it
-    /// only the icon, the texts and the chevron receive taps,
-    /// so the box only opened from the chevron corner. The
-    /// chevron stays as a visual indicator only.
     private func categoryRow(section: TweakSection) -> some View {
         HStack(spacing: 14) {
             Image(systemName: section.icon)
@@ -985,31 +838,17 @@ struct TweaksView: View {
         .contentShape(Rectangle())
     }
 
-    /// One category's page: the section's tweak cards (with
-    /// their follower cards) in a single scrolling column.
-    /// Pushed from a category row; the same cards the old
-    /// Sections picker showed, now on their own page.
     @ViewBuilder
     private func categoryPage(for section: TweakSection) -> some View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 sectionCards(for: section)
 
-                // Bottom clearance so the last card can scroll
-                // clear of the floating tab bar — pushed pages
-                // keep the tab bar visible, and this list had
-                // no clearance at all. Landscape only;
-                // portrait keeps today's edge-to-edge list.
                 if verticalSizeClass == .compact {
                     Color.clear.frame(height: WTTabBarClearance.height(verticalSizeClass: verticalSizeClass, dynamicTypeSize: dynamicTypeSize, portrait: 0))
                 }
             }
             .padding(16)
-            // Item 19: a pushed page with no WTPageHeader, so
-            // the list itself drops in with the hero
-            // treatment on push (one motion for the whole
-            // list — per-row reveal is deliberately not used
-            // inside this LazyVStack, see WTMotion.swift).
             .wtHeroDropIn(delay: 0.08)
         }
         .scrollIndicators(.hidden)
@@ -1029,14 +868,6 @@ struct TweaksView: View {
 
     // MARK: Search (dedicated full-screen cover)
 
-    /// The search presentation: a full-screen cover with its
-    /// own header — a glass capsule field (magnifier, the text
-    /// field, a clear button while there is text) and a Cancel
-    /// button — over a single-column, full-width scrolling list
-    /// of results. Search is fully isolated from the page
-    /// layout: the Tweaks page underneath is never remeasured
-    /// or overlapped while searching, and closing returns to
-    /// it untouched.
     private var searchCover: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -1070,11 +901,6 @@ struct TweaksView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 8)
-            // Item 19: the search bar drops in with the hero
-            // treatment when the cover opens; the result rows
-            // below keep the plain lazy list (per-row reveal
-            // would replay on every scroll re-entry — see
-            // WTMotion.swift).
             .wtHeroDropIn(delay: 0.08)
 
             ScrollView {
@@ -1087,9 +913,6 @@ struct TweaksView: View {
         }
         .background(Color(.systemGroupedBackground))
         .onAppear { searchFocused = true }
-        // The info alert is attached here as well, so a result
-        // card's info button presents over the cover (the base
-        // page's own alert sits underneath while searching).
         .alert(infoTitle ?? "", isPresented: showInfo) {
             Button(wtLang.tr("OK")) { infoTitle = nil }
         } message: {
@@ -1103,11 +926,6 @@ struct TweaksView: View {
         searchFocused = false
     }
 
-    /// Tweaks whose names match the query, across the whole
-    /// catalog regardless of the selected section — with the
-    /// same per-device conditionals as the section lists. An
-    /// empty query matches everything: the cover opens on the
-    /// full catalog.
     private var searchResults: [GestaltTweak] {
         TweakCatalog.all.filter { tweak in
             if tweak.id == "tap_to_wake" && !hasHomeButton() { return false }
@@ -1134,10 +952,6 @@ struct TweaksView: View {
                         .disabled(tweak.id == "enable_ipados_mode" && ipadOSModeLocked)
                 }
 
-                // The follower cards behave exactly as in the
-                // section views: the subtype picker under
-                // Dynamic Island, the spoofing picker under
-                // Apple Intelligence.
                 if tweak.id == "enable_dynamic_island_capability" {
                     subtypeCard
                 }
@@ -1237,9 +1051,6 @@ struct TweaksView: View {
     private func sectionCards(for section: TweakSection) -> some View {
         ForEach(visibleTweaks(for: section)) { tweak in
             if tweak.id == "siri_ai_cache_patch" {
-                // Manual now: the guide card instead of the auto
-                // toggle, and the Mobile Gestalt.plist menu row
-                // directly below it.
                 SiriGuideCard(manager: manager)
                 MobileGestaltPlistMenuRow(manager: manager)
             } else {
@@ -1252,9 +1063,6 @@ struct TweaksView: View {
             if tweak.id == "enable_dynamic_island_capability" {
                 subtypeCard
             }
-            // The spoofing model picker sits next to Apple
-            // Intelligence, as before — in the All section and in
-            // the Apple Intelligence section itself.
             if tweak.id == "apple_intelligence" && (section == .all || section == .appleIntelligence) {
                 spoofingCard
             }
@@ -1273,9 +1081,6 @@ struct TweaksView: View {
         }
     }
 
-    /// Lock Screen Footnote: a standalone feature card (not a
-    /// catalog tweak) trailing the Add feature section — the
-    /// footnote editor's only entry point.
     private var footnoteCard: some View {
         NavigationLink {
             FootnoteView()
@@ -1383,10 +1188,6 @@ struct TweaksView: View {
         .wtGlassCard(cornerRadius: 14)
     }
 
-    /// Device Artwork: Custom Region Model toggle + field.
-    /// The typed suffix (e.g. PA/A) is the sales region shown
-    /// in Settings > General > About as the Model Number
-    /// suffix; it is written on Apply, like Custom Device Name.
     private var regionModelCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $manager.enableCustomRegion) {
@@ -1414,10 +1215,6 @@ struct TweaksView: View {
         .wtGlassCard(cornerRadius: 14)
     }
 
-    /// Device Artwork: Custom Model toggle + field.
-    /// The typed model number (e.g. MPUA3PA/A) is the full
-    /// Model Number shown in Settings > General > About;
-    /// it is written on Apply, like Custom Device Name.
     private var customModelCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $manager.enableCustomModel) {
@@ -1579,9 +1376,6 @@ struct TweaksView: View {
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded { _ in SoundEffects.playTap() })
 
-            // English only, like the terms themselves: the
-            // standalone TermsView (same content as onboarding
-            // page 2) so users can re-read the terms later.
             NavigationLink {
                 TermsView()
             } label: {
@@ -1620,13 +1414,6 @@ struct TweaksView: View {
 }
 
 // MARK: - Tweak card
-//
-// Compact vertical card for the two-column layout: the tweak's
-// own SF Symbol as a plain accent-colored icon + an optional info
-// button + the switch on the top row, then the tweak name and a
-// state line ("On" / "Off", or "Requires iOS …" when the tweak
-// needs a newer iOS). The switch stages changes through the same
-// manager binding as before.
 
 struct TweakCard: View {
     @ObservedObject var manager: GestaltManager

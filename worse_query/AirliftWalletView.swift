@@ -1,13 +1,5 @@
 // MARK: - Airlift Wallet Cards page
-//
 // SwiftUI page for the Wallet Cards feature (ported from aircard-ios
-// WalletCardsTab). Scan for card IDs, attach a skin image per card,
-// and flash the skins into the cards' .pkpass folders on-device.
-//
-// The page is deliberately standalone: it does not add a tab and does
-// not touch any other WorkTweaks file. Restart is manual-guide only
-// in WorkTweaks, so there is no respring/restart button here —
-// after flashing, force-close the Wallet app to see the new art.
 
 import SwiftUI
 import PhotosUI
@@ -621,11 +613,6 @@ struct WalletCardRow: View {
 }
 
 // MARK: - Simple card-art cropper
-//
-// Aircard's CardPhotoCropView source was not available to port, so this
-// is a clean-room replacement with the same job: crop the chosen image
-// to the 1536:969 card-art aspect (drag to move, pinch to zoom), then
-// render exactly 1536x969. No rotation, no aspect change.
 
 struct WalletCardCropView: View {
     @EnvironmentObject private var wtLang: WTLangStore

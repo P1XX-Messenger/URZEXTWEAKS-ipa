@@ -1,42 +1,18 @@
 import SwiftUI
 
 // MARK: - Sandbox tab (v3.0: utilities as their own menus)
-//
-// The identity header and the "Start Tweaks Feature" master
-// switch stay on the Sandbox home. Each utility group — Sandbox
-// Escape, Path Enumeration, App Group — is now a menu row that
-// opens its own page holding exactly the controls it had when
-// they were stacked sections here. The console stays on the
-// home, below the menu rows.
-//
-// Since v3.8 the pages render as free-standing Liquid Glass
-// cards over the grouped background (WTGlassPage/WTSectionCard),
-// the same construction as the Tweaks tab — presentation only;
-// every control behaves exactly as before.
 
 struct SandboxView: View {
     @ObservedObject var console: Console
     @EnvironmentObject private var lang: WTLangStore
     @Environment(\.openURL) private var openURL
-    /// Automatic update detection (fix round 10, Task H): the
-    /// shared checker runs once per launch from RootView; this
-    /// view only observes its result for the notice below.
     @ObservedObject private var updateChecker = UpdateChecker.shared
     @State private var path = "/private/var/mobile/Containers/Shared/AppGroup/"
     @State private var sandboxHandle: Int64?
     @State private var groupText = AppGroupResolver.configuredGroup
     /// Language picker sheet (v7.0 flag-themed UI).
     @State private var showLanguagePicker = false
-    /// Get Subscriptions sheet (Plus / Pro).
-    @State private var showSubscriptions = false
-    /// Subscription tier, observed so the header pill
-    /// shows the active tier ("Plus" / "Pro") or
-    /// "Get Subscriptions" when not subscribed.
-    @AppStorage("wt.subscriptionTier") private var subscriptionTierRaw = ""
 
-    /// Master switch for the Tweaks tab (v2.0): the Tweaks tab
-    /// stays locked until this is turned on. Shared with the
-    /// Tweaks tab gate via the same AppStorage key.
     @AppStorage("wt.tweaksFeatureEnabled") private var tweaksEnabled = false
     @AppStorage("wt.tweaksUIVersion") private var tweaksUIVersion = "new"
     /// UI sounds on/off (v5.1): soft tap on menus and
@@ -46,9 +22,6 @@ struct SandboxView: View {
     /// and friends disappear from the UI. On by default.
     @AppStorage("wt.mascotsEnabled") private var mascotsEnabled = false
 
-    /// This build's version as recorded in the bundle
-    /// (CFBundleShortVersionString), e.g. "3.7" — the same
-    /// source the Tweaks tab's mini identity card reads.
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
     }
@@ -102,20 +75,9 @@ struct SandboxView: View {
             WTGlassPage(scrollScaleEffect: true) {
                 sandboxHeader.wtMenuTopDropIn()
 
-                // Front door identity: app icon, name, and this
-                // device's support status — v7.0 themed header:
-                // "{Language} Version" under the name (name text
-                // only, no flag graphic), version in the theme
-                // color, and the language picker row at the bottom.
                 WTSectionCard {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 14) {
-                            // The real icon artwork for the
-                            // current language — the same PNGs
-                            // as the home-screen alternate
-                            // icons, so the box follows the
-                            // language live, in sync with the
-                            // home-screen icon switch.
                             Image(uiImage: WTHeaderIcon.image(for: lang.language))
                                 .resizable()
                                 .scaledToFit()
@@ -130,22 +92,13 @@ struct SandboxView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 Text(lang.language.versionLabel)
-                                    // Wraps to two lines at large
-                                    // Dynamic Type sizes instead
-                                    // of truncating.
                                     .fixedSize(horizontal: false, vertical: true)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                // Badge centered against the FULL
-                                // two-line support text, not
-                                // pinned to its first line.
                                 HStack(alignment: .center, spacing: 5) {
                                     Image(systemName: SupportInfo.isSupported ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                                         .foregroundStyle(SupportInfo.isSupported ? Color.accentColor : .orange)
                                     Text(supportLine)
-                                        // Wraps to two lines at large
-                                        // Dynamic Type sizes instead
-                                        // of truncating.
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .font(.caption)
@@ -187,9 +140,6 @@ struct SandboxView: View {
                         Divider()
                             .padding(.leading, 14)
 
-                        // Language picker row: language name
-                        // only, no flag; tapping opens the
-                        // 5-language sheet.
                         Button {
                             showLanguagePicker = true
                         } label: {
@@ -221,12 +171,6 @@ struct SandboxView: View {
                     LanguagePickerSheet()
                 }
 
-                // Master switch for the Tweaks feature. Locked
-                // by iOS version (worse_query escape range):
-                // the toggle is disabled and the card shows a
-                // lock icon outside iOS 27.0 dev beta 1 –
-                // 27.3 beta 1 — the Tweaks tab shows its locked
-                // page there instead of the menus.
                 WTSectionCard(header: lang.tr("Tweaks"), headerIcon: SupportInfo.tweaksMenuUnlocked ? "slider.horizontal.3" : "lock.fill") {
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(lang.tr("Start Tweaks Feature"), isOn: $tweaksEnabled)
@@ -277,9 +221,6 @@ struct SandboxView: View {
                         Divider()
                             .padding(.vertical, 4)
 
-                        // Mascots — Tweaky and friends on cards,
-                        // page headers and the intro. Off removes
-                        // them from the UI (fix round 10, Task F).
                         VStack(alignment: .leading, spacing: 6) {
                             Toggle(lang.tr("Mascots"), isOn: $mascotsEnabled)
                                 .font(.subheadline.weight(.semibold))
@@ -299,9 +240,6 @@ struct SandboxView: View {
                     .animation(.wtMenu, value: mascotsEnabled)
                 }
 
-                // Utility menus — each opens its own page.
-                // v7.0: grouped into labeled sections instead
-                // of one long list; every row is still here.
                 WTSectionCard(header: lang.tr("System"), headerIcon: "gearshape") {
                     VStack(alignment: .leading, spacing: 0) {
                         utilityRow("Sandbox Escape", systemImage: "lock.open") {
@@ -368,30 +306,9 @@ struct SandboxView: View {
                             DisableOTAView()
                         }
                         Divider().padding(.leading, 14)
-                        if SubscriptionStore.hasSubscription {
-                            highRiskUtilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2") {
+                        highRiskUtilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2") {
                                 IconPackView()
                             }
-                        } else {
-                            HStack(spacing: 10) {
-                                RowIcon(systemImage: "square.grid.2x2")
-                                Text(lang.tr("iOS 18 Icon Pack"))
-                                    .font(.subheadline)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(lang.tr("HIGH RISK"))
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background(Color.red, in: Capsule())
-                                Spacer(minLength: 0)
-                                Image(systemName: "lock.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 13)
-                        }
                     }
                 }
 
@@ -421,14 +338,6 @@ struct SandboxView: View {
                             RepositoryView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow("Plus", systemImage: "shippingbox.fill") {
-                            DeployPackageFileSubscriptionsView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Pro", systemImage: "crown.fill") {
-                            DeployPackageProSubscriptionsView()
-                        }
-                        Divider().padding(.leading, 14)
                         utilityRow("Save Vault", systemImage: "archivebox") {
                             SaveVaultView()
                         }
@@ -442,7 +351,6 @@ struct SandboxView: View {
                         }
                     }
                 }
-
 
                 WTSectionCard(header: lang.tr("Pairing & Airlift"), headerIcon: "airplane") {
                     VStack(alignment: .leading, spacing: 0) {
@@ -473,12 +381,6 @@ struct SandboxView: View {
                             }
                             .frame(height: 240)
                             .onChange(of: console.output) { _, _ in
-                                // Item 19: the follow-scroll uses
-                                // the short menu ease, not the
-                                // 0.65s intro spring — a new log
-                                // line arrives often, and stacking
-                                // a long spring per line would lag
-                                // behind the output.
                                 withAnimation(.wtMenu) {
                                     proxy.scrollTo("bottom", anchor: .bottom)
                                 }
@@ -506,9 +408,6 @@ struct SandboxView: View {
             }
             .navigationTitle("Sandbox")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showSubscriptions) {
-                GetSubscriptionsView(paywall: false)
-            }
         }
     }
 
@@ -584,9 +483,6 @@ struct SandboxView: View {
 }
 
 // MARK: - Sandbox Escape page
-//
-// Target Path field + Consume / Release Sandbox Extension, plus
-// Share Contents, which acts on the same target path.
 
 struct SandboxEscapePage: View {
     @EnvironmentObject private var lang: WTLangStore
@@ -661,8 +557,6 @@ struct SandboxEscapePage: View {
 }
 
 // MARK: - Path Enumeration page
-//
-// Enumerates the paths under the Sandbox tab's target path.
 
 struct PathEnumerationPage: View {
     @EnvironmentObject private var lang: WTLangStore
@@ -708,9 +602,6 @@ struct PathEnumerationPage: View {
 }
 
 // MARK: - App Group page
-//
-// App Group ID field + Save + Diagnostics, with the explanation
-// of what error -1 means.
 
 struct AppGroupPage: View {
     @EnvironmentObject private var lang: WTLangStore
@@ -763,13 +654,6 @@ struct AppGroupPage: View {
 }
 
 // MARK: - Language picker sheet (v7.0)
-//
-// The twenty languages plus a System choice, shown by
-// name text only (no flag graphics). Tapping one switches
-// the language immediately — the whole app re-translates
-// and re-themes with no restart. The System row carries
-// the iOS Settings globe (a real SF Symbol, no PNG) and
-// shows the resolved language underneath.
 
 struct LanguagePickerSheet: View {
     @EnvironmentObject private var lang: WTLangStore
@@ -787,27 +671,12 @@ struct LanguagePickerSheet: View {
                         } label: {
                             HStack(spacing: 12) {
                                 if language == .system {
-                                    // The iOS Settings Language &
-                                    // Region row uses a globe: the
-                                    // real SF Symbol, not drawn
-                                    // artwork. No PNG for this row.
-                                    // Picker rows are otherwise
-                                    // text-only (no flag graphics),
-                                    // so the globe sits at the
-                                    // leading edge in the same
-                                    // HStack, at row-text size.
                                     Image(systemName: "globe")
                                         .font(.body)
                                         .foregroundStyle(.secondary)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(lang.tr("System"))
                                             .foregroundStyle(.primary)
-                                        // What System resolves to
-                                        // RIGHT NOW, even when the
-                                        // current selection is a
-                                        // concrete language — so
-                                        // this must resolve live,
-                                        // not read lang.language.
                                         Text(WTSystemLanguage.resolve().displayName)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -817,11 +686,6 @@ struct LanguagePickerSheet: View {
                                         .foregroundStyle(.primary)
                                 }
                                 Spacer()
-                                // Compare the SELECTION, not the
-                                // effective language: with System
-                                // selected, lang.language is the
-                                // resolved language, and comparing
-                                // that would checkmark two rows.
                                 if lang.selection == language {
                                     Image(systemName: "checkmark")
                                         .foregroundStyle(lang.theme.accent)

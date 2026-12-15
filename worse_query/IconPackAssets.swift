@@ -54,9 +54,6 @@ enum IconPackAssets {
         IconPackApp(bundleID: "com.apple.mobiletimer", displayName: "Clock", imagesetName: "IconPackComAppleMobiletimer"),
         IconPackApp(bundleID: "com.apple.podcasts", displayName: "Podcasts", imagesetName: "IconPackComApplePodcasts"),
         IconPackApp(bundleID: "com.apple.reminders", displayName: "Reminders", imagesetName: "IconPackComAppleReminders"),
-        // com.apple.rsvp is Apple Invites (Apple's bundle-ID
-        // list: "Invites | com.apple.rsvp"). The Home Screen
-        // label is "Invites".
         IconPackApp(bundleID: "com.apple.rsvp", displayName: "Invites", imagesetName: "IconPackComAppleRsvp"),
         IconPackApp(bundleID: "com.apple.shortcuts", displayName: "Shortcuts", imagesetName: "IconPackComAppleShortcuts"),
         IconPackApp(bundleID: "com.apple.stocks", displayName: "Stocks", imagesetName: "IconPackComAppleStocks"),

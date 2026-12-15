@@ -2,23 +2,6 @@ import Foundation
 import WorkTweaksBackupFFI
 
 // MARK: - Full backup restore (Phase 3)
-//
-// Restores the MODIFIED backup — the edited duplicate
-// (<UDID>-edited) — and ONLY that. A raw/unmodified backup
-// must NEVER be restored: preRestoreChecks refuses it
-// (checkIsModified verifies the dir name AND that the
-// edited manifest actually differs from the pristine copy).
-// There is no unmodified-restore test — the first restore
-// on the test phone uses a modified backup (user hard rule
-// 2026-12-02).
-//
-// Why restore is high risk: it is whole-backup-or-nothing,
-// and the worst case is a failed boot (after the manual
-// restart) needing a recovery-mode firmware restore (data
-// loss without a valid backup elsewhere). The UI must show
-// the plain-language High Risk confirmation before restore
-// starts, and restore has never run on any device yet —
-// the first restore on the test phone is the real test.
 
 enum FullBackupRestore {
 
@@ -27,15 +10,6 @@ enum FullBackupRestore {
         case restoreFailed(String)
     }
 
-    /// Restore the backup at `backupDir` — the MODIFIED /
-    /// edited backup (<UDID>-edited), never a raw backup.
-    /// preRestoreChecks refuses a raw or unmodified backup
-    /// before any FFI call runs.
-    ///
-    /// Blocks; call off the main thread. The device does NOT
-    /// reboot at the end (RestoreShouldReboot is false) — the
-    /// user restarts the iPhone manually after the restore
-    /// finishes, so the VPN tunnel stays alive throughout.
     static func restore(
         backupDir: URL,
         udid: String,
@@ -89,10 +63,6 @@ enum FullBackupRestore {
     }
 
     // MARK: - Pre-restore checks
-    //
-    // Implemented now so they exist for the Phase 3 task.
-    // Each returns a failure naming exactly what is wrong;
-    // all must pass before any restore runs.
 
     /// All pre-restore checks, in order.
     static func preRestoreChecks(backupDir: URL, udid: String) -> Result<Void, RestoreError> {
@@ -139,9 +109,6 @@ enum FullBackupRestore {
         return .success(())
     }
 
-    /// Manifest.db must open read-only and list its Files
-    /// table — a manifest that cannot be read cannot be
-    /// restored from.
     static func checkManifestReadable(backupDir: URL) -> Result<Void, RestoreError> {
         do {
             let files = try FullBackupManifestReader.listFiles(backupDir: backupDir)
@@ -154,15 +121,6 @@ enum FullBackupRestore {
         return .success(())
     }
 
-    /// Every MBFile row must be in the device's own shape:
-    /// root class MBFile, all expected keys, timestamps as
-    /// plain integers. The app's lenient decoder accepts the
-    /// NSDate-object timestamps the app wrote before the
-    /// timestamp fix, but the device's decoder rejects them
-    /// at restore (2026-12-05: restore failed 2 minutes in
-    /// with a generic iOS error). Refuse up front and name
-    /// the first bad row + the repair that fixes it, instead
-    /// of letting the device fail mid-restore.
     static func checkManifestDeviceShaped(backupDir: URL) -> Result<Void, RestoreError> {
         var badFileID: String? = nil
         var badReason: String? = nil
@@ -186,10 +144,6 @@ enum FullBackupRestore {
         return .success(())
     }
 
-    /// The backup dir's name must be "<UDID>-edited" — the
-    /// edited duplicate. A raw "<UDID>" dir is refused:
-    /// restore runs ONLY on the modified backup, never on
-    /// a raw backup.
     static func checkBackupDirMatchesUDID(backupDir: URL, udid: String) -> Result<Void, RestoreError> {
         guard backupDir.lastPathComponent == "\(udid)-edited" else {
             return .failure(.preCheckFailed("Backup directory \(backupDir.lastPathComponent) is not the edited backup \(udid)-edited — restore runs only on the modified backup, never on a raw backup."))
@@ -197,15 +151,6 @@ enum FullBackupRestore {
         return .success(())
     }
 
-    /// The edited backup must actually have saved
-    /// modifications vs the pristine copy. The dir name
-    /// alone is not enough — an untouched "<UDID>-edited"
-    /// duplicate (no manifest differences) is refused.
-    /// A manifest that cannot be READ is a different failure
-    /// from "no changes": modifiedFilesResult reports it
-    /// specifically (2026-12-04 audit — the old path returned
-    /// [] for an unreadable manifest, so a successful Save
-    /// could be refused here as "no saved changes").
     static func checkIsModified(backupDir: URL, udid: String) -> Result<Void, RestoreError> {
         guard backupDir.lastPathComponent == "\(udid)-edited" else {
             return .failure(.preCheckFailed("This is not the edited backup — restore runs only on the modified backup (\(udid)-edited), never on a raw backup."))
@@ -226,13 +171,6 @@ enum FullBackupRestore {
         }
     }
 
-    /// Every modified FILE row (flags 1) must have its blob
-    /// file present on disk in the edited copy. A missing
-    /// blob would surface only mid-restore as a per-file
-    /// ENOENT (-6) from the device, which the DL loop reports
-    /// as a multi-status — the restore could end "successful"
-    /// with files missing. Refuse up front instead.
-    /// Directory rows (flags 2) have no blob file by design.
     static func checkModifiedBlobsPresent(backupDir: URL, modified: [FullBackupModifiedFile]) -> Result<Void, RestoreError> {
         let entries: [FullBackupFileEntry]
         do {
@@ -257,12 +195,6 @@ enum FullBackupRestore {
     static func restoreOptionsJSON() -> String {
         let options: [String: Any] = [
             "RestoreSystemFiles": true,
-            // TEST BUILD (Dima): no auto-reboot. The restore
-            // finishes while the iPhone is still on, so the
-            // VPN tunnel survives it; the user restarts the
-            // iPhone manually afterwards. System files stay
-            // true (see above) — without them the device
-            // skips SystemPreferencesDomain.
             "RestoreShouldReboot": false,
             "RestoreDontCopyBackup": true,
             "RestorePreserveSettings": true,

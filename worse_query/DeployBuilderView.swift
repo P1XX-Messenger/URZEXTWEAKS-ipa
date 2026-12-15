@@ -3,30 +3,6 @@ import UniformTypeIdentifiers
 import UIKit
 
 // MARK: - Deploy package builder
-//
-// Create and edit Deploy packages inside the app. A package
-// being edited is a StoredDeployPackage: a folder in
-// DeployPackages/ (see DeployManager's package store)
-// holding payload files plus, once saved, a manifest.json.
-//
-// v5: the builder's product is ONE .zip file — Export ZIP
-// shares manifest.json plus payloads as a single zip the
-// user saves (in Files); Deploy imports that zip and
-// applies it without location picking. Add File unpacks
-// .zip archives (each file inside becomes a payload) and
-// accepts .plist files as payloads.
-//
-// Payload files are copied into the package folder the
-// moment they are added, and removed from it the moment
-// their entry is removed — those two actions only ever
-// touch the package's own folder. The descriptive fields
-// (name, scope, bundle ID, destination paths) live in this
-// view until Save, which runs DeployManager's own loader
-// validation over the whole draft and writes the manifest
-// only when the package would be accepted as an import.
-//
-// Cancelling a brand-new package deletes its draft folder,
-// so a half-made package never lingers in the store.
 
 struct DeployEditorSession: Identifiable {
     let package: StoredDeployPackage
@@ -270,9 +246,6 @@ struct DeployBuilderView: View {
                 case .success(let url):
                     let taken = Set(files.map(\.payloadName))
                     if url.pathExtension.lowercased() == "zip" {
-                        // A .zip is unpacked: each file inside
-                        // becomes a payload, its destination
-                        // defaulting to its path in the archive.
                         switch DeployManager.addZipPayloads(to: session.package.folderURL, from: url, takenNames: taken) {
                         case .success(let rows):
                             for row in rows {
@@ -287,12 +260,6 @@ struct DeployBuilderView: View {
                             addError = error.message
                         }
                     } else if let added = DeployManager.addPayload(to: session.package.folderURL, from: url, takenNames: taken) {
-                        // The destination defaults to the
-                        // payload's name — the picked file's
-                        // name, unless it had to be made
-                        // unique inside the package. A .plist
-                        // is added as a payload file, like any
-                        // other file.
                         files.append(StoredDeployPackageFile(
                             payloadName: added.name,
                             destinationPath: added.name,
@@ -373,9 +340,6 @@ struct DeployBuilderView: View {
         }
     }
 
-    /// Save the draft, then share it as ONE .zip file —
-    /// the v5 artifact the user saves (in Files) and
-    /// Deploy imports.
     private func exportZIP() {
         var draft = session.package
         let trimmedName = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -389,10 +353,6 @@ struct DeployBuilderView: View {
         case .success(let saved):
             saveError = nil
             if let url = DeployManager.exportZipURL(for: saved) {
-                // UIKit presentation, not a SwiftUI `.sheet`:
-                // a `.sheet` wrapping a UIActivityViewController
-                // never appears on device (see
-                // DeploySharePresenter).
                 DeploySharePresenter.present(items: [url])
             } else {
                 saveError = wtLang.tr("The package could not be exported.")
@@ -401,9 +361,6 @@ struct DeployBuilderView: View {
     }
 
     private func cancel() {
-        // A cancelled new package deletes its draft folder —
-        // payloads copied in while building are removed with
-        // it, so nothing half-made stays in the store.
         if session.isNew {
             DeployManager.deleteStoredPackage(session.package)
         }
@@ -493,14 +450,6 @@ struct DeployContainerPickerView: View {
 }
 
 // MARK: - Package Builder page
-//
-// The App Data ••• menu's direct entry to the package
-// store — the menu item is named "Package Builder", so
-// this page is too. It hosts the same DeployStoreSection
-// as the Deploy page (one store, one builder) plus the
-// shared DeployPreviewSection, so a stored package can be
-// deployed from here without detouring through the Deploy
-// page.
 
 struct PackageBuilderView: View {
     @EnvironmentObject private var wtLang: WTLangStore
@@ -544,10 +493,6 @@ struct PackageBuilderView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Show a loaded package in the preview/deploy flow
-    /// below — the same state a fresh import lands in.
-    /// Bumping resolveRequest makes the preview resolve
-    /// the target by itself (v5: no location picking).
     private func presentLoadedPackage(_ loaded: LoadedDeployPackage) {
         package = loaded
         importError = nil
@@ -559,19 +504,6 @@ struct PackageBuilderView: View {
 }
 
 // MARK: - Share sheet (package export)
-//
-// The SwiftUI `.sheet` wrapping a UIActivityViewController
-// never appears on device — diagnosed in LogView (fix
-// round 5) for Share Log and the same failure for every
-// other `.sheet` + DeployShareSheet call site (Repository
-// Save to Files, builder Export ZIP). Present the activity
-// controller through UIKit instead, from the key window's
-// topmost view controller, on the next runloop so any
-// in-flight dismissal has settled. The popover anchor is
-// for iPad, which presents the activity controller in a
-// popover and crashes without one; iPhone ignores it.
-// DeployShareSheet stays for the one call site this task
-// may not touch (DeployView's store export).
 
 enum DeploySharePresenter {
     static func present(items: [Any]) {
@@ -594,9 +526,6 @@ enum DeploySharePresenter {
         }
     }
 
-    /// The topmost presented view controller starting from
-    /// `root`, so the share sheet presents above whatever is
-    /// currently on screen.
     private static func topmostViewController(of root: UIViewController?) -> UIViewController? {
         var top = root
         while let presented = top?.presentedViewController {

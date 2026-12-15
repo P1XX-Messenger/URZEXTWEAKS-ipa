@@ -1,11 +1,6 @@
 import SwiftUI
 
 // MARK: - Splash Ad Cache Lock page
-//
-// Lists the ad-cache targets found in app containers and
-// App Groups, with per-target Lock / Unlock / Harden and a
-// Lock All button, plus whitelist management. All strings
-// are English, like the rest of the app.
 
 struct AdCacheBlockerView: View {
     @EnvironmentObject private var wtLang: WTLangStore

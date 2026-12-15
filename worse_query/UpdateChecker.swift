@@ -53,10 +53,6 @@ final class UpdateChecker: ObservableObject {
         }.resume()
     }
 
-    /// Semantic comparison of dotted version numbers ("8.0" vs
-    /// "7.0", "8.1" vs "8.0.1"). Numeric parts compare
-    /// numerically, non-numeric parts as strings, missing parts
-    /// count as 0. Equal versions are NOT newer.
     static func isNewer(_ latest: String, than current: String) -> Bool {
         let l = latest.split(separator: ".").map(String.init)
         let c = current.split(separator: ".").map(String.init)

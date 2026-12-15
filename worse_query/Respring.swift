@@ -2,15 +2,8 @@ import SwiftUI
 import WebKit
 import Combine
 
-// ============================================================================
 // MARK: - Port of mond/helpers/utils.swift (respring)
-//
-// mond does NOT use SBSRelaunchAction. Its respring presents a WKWebView
-// with a WebKit stress page (the "respring on all iOS versions" web
-// approach by @neonmodder123, implemented in Swift by @skadz108,
-// https://jailbreak.party) as a full-screen overlay; loading it crashes
 // SpringBoard, which is the respring. Ported verbatim.
-// ============================================================================
 
 let respringDocument = """
 <!DOCTYPE html>
@@ -62,10 +55,6 @@ struct RespringView: UIViewRepresentable {
     }
 }
 
-/// Shared trigger for the respring overlay (mond: AppState.show_respring).
-/// WorkTweaks addition: if the overlay is still up after 10 seconds the
-/// respring clearly did not happen, so a dismiss button fades in instead
-/// of leaving the user stuck on a black screen.
 @MainActor
 final class RespringCenter: ObservableObject {
     static let shared = RespringCenter()

@@ -327,14 +327,7 @@ struct PosterBoardView: View {
 
     // MARK: Resolution kick
 
-    /// Start (or wait for) the shared App Data scan, then
-    /// resolve — the same pattern Deploy uses: the scan runs
-    /// once per app session and its results are shared.
     private func kickResolution() {
-        // iOS 27.3 beta 2+ (worse_query patched): neither the
-        // escape methods nor Airlift can run — show the honest
-        // blocked state instead of a confusing "container not
-        // found".
         if SupportInfo.posterBoardEscapeGate == .aboveMaximum,
            SupportInfo.posterBoardAirliftGate == .aboveMaximum {
             manager.state = .blocked(wtLang.tr("PosterBoard is blocked on this iOS version because worse_query was patched in iOS 27.3 beta 2."))
@@ -352,11 +345,6 @@ struct PosterBoardView: View {
 
     // MARK: Method picker
 
-    /// The method picker is shown as soon as the page is not
-    /// blocked — while the scan is still running the user can
-    /// already pick Airlift and resolve over the tunnel
-    /// instead of waiting for the scan. Import / Create /
-    /// Imported stay gated on .ready below.
     private var methodCardVisible: Bool {
         if case .blocked = manager.state { return false }
         return true
@@ -390,10 +378,6 @@ struct PosterBoardView: View {
         }
     }
 
-    /// One PosterBoard Method option row: title, supported iOS
-    /// range, what it does, and — when the gate closes it —
-    /// the honest reason, in orange. Unavailable options
-    /// cannot be selected. (DeployView's methodRow pattern.)
     private func methodRow(_ option: PosterBoardMethod) -> some View {
         let gate = option == .airlift ? SupportInfo.posterBoardAirliftGate : SupportInfo.posterBoardEscapeGate
         let available = gate == .available
@@ -402,9 +386,6 @@ struct PosterBoardView: View {
             guard available else { return }
             SoundEffects.playTap()
             method = option
-            // Back to the escape path from a no-scan Airlift
-            // resolution: the store version must be read
-            // locally, so (re)start the scan resolution.
             if option != .airlift, manager.resolvedViaAirlift, manager.storeVersion == nil {
                 kickResolution()
             }

@@ -2,80 +2,11 @@ import Foundation
 import SQLite3
 
 // MARK: - Query-free Manifest.db reader
-//
-// Reads a backup's Manifest.db by parsing the SQLite FILE
-// FORMAT directly — no SQL text, no sqlite3_prepare, no
-// sqlite3_step. The hash→path mapping lives ONLY in
-// Manifest.db's Files table (blob files on disk are flat
-// SHA-1 names with no path info; Manifest.plist /
-// Status.plist / Manifest.mbdx carry no domain/path), so a
-// query-free read still has to read this file — it just
-// reads the bytes instead of asking SQLite to.
-//
-// Why this exists: on a real finished backup (tester Dima,
-// iOS 27.2.1, build 2b06aa65) the old
-// `SELECT ... FROM Files` prepare failed while the open
-// succeeded, and the error was a generic "Files query
-// failed" with the SQLite error discarded. Open succeeding
-// + prepare failing means the file exists but prepare
-// cannot run on it (0-byte, truncated/corrupt header,
-// missing Files table, WAL-mode DB without -wal/-shm, ...).
-// This reader reports WHICH of those it is, specifically,
-// instead of one generic failure.
-//
-// Format implemented (SQLite file format, database file
-// only — no WAL parsing):
-//  * 100-byte header: magic "SQLite format 3", page size
-//    at offset 16 (BE u16, 1 = 65536), reserved space at
-//    offset 20, text encoding at offset 56 (1 UTF-8,
-//    2 UTF-16le, 3 UTF-16be).
-//  * Page 1 holds the sqlite_master table B-tree (starting
-//    at offset 100, after the header). Its records give the
-//    Files table's rootpage.
-//  * Table B-trees: interior pages (0x05, 12-byte header)
-//    and leaf pages (0x0D, 8-byte header), walked in rowid
-//    order. Records are varint-header serial types
-//    (0 NULL, 1-6 ints, 7 float, 8/9 int 0/1, 12+ blob,
-//    13+ text, big-endian). Overflow pages (4-byte next
-//    pointer + data) are followed for large payloads.
-//  * Files columns are positional: fileID TEXT, domain
-//    TEXT, relativePath TEXT, flags INTEGER, file BLOB.
-//    Rows with a NULL fileID/domain/relativePath are
-//    skipped, same as the old query path.
-//  * Rows come back sorted by (domain, relativePath) —
-//    the same order as the old ORDER BY.
-//  * A Manifest.db-wal / -shm sidecar means the device left
-//    WAL frames uncheckpointed: the reader checkpoints them
-//    into the main file first (PRAGMA wal_checkpoint), and
-//    only reports uncheckpointed WAL when the checkpoint
-//    itself fails. The reader never parses WAL directly.
-//
-// Provenance: the algorithm was cross-checked WITHOUT a
-// Swift toolchain by a Python mirror (/tmp, not committed)
-// against (a) the fixture Manifest.db (5 rows — output
-// equals the SQL query's output exactly) and (b) synthetic
-// DBs at page sizes 1024/4096/8192, a 100 KB overflow blob,
-// 600-row interior B-trees, WAL sidecars present, and the
-// corrupt variants (0-byte, truncated 50%, header-only,
-// missing Files table, garbage, bad magic, too small).
-// 20/20 mirror cases pass. The matrix caught one real bug
-// before this file was written (interior-page cell pointers
-// start at header offset 12, not 8).
-//
-// Honest limit: proven on fixture + synthetic DBs only.
-// Whether a real device-made Manifest.db parses — and what
-// the FeatureFlags files show — is proven only by a device
-// test on that backup.
 
 enum FullBackupManifestDirectReader {
 
     // MARK: - Public API
 
-    /// All files in the backup, ordered by domain then
-    /// path. The `file` blobs are NOT loaded — only their
-    /// byte lengths (from the record's serial type, which
-    /// is the blob's full length even when it overflows).
-    /// Same signature/return as the old query path.
     static func listFiles(backupDir: URL) throws -> [FullBackupFileEntry] {
         try ensureNoWAL(backupDir: backupDir)
         let db = try ParsedDatabase(backupDir: backupDir)
@@ -100,10 +31,6 @@ enum FullBackupManifestDirectReader {
         return out
     }
 
-    /// The raw `file` blob for one row (the NSKeyedArchiver
-    /// MBFile plist), or nil when the row is missing or the
-    /// manifest cannot be read. Targeted lookup — it walks
-    /// the Files B-tree and returns only the matching row.
     static func fileBlob(backupDir: URL, fileID: String) -> Data? {
         guard (try? ensureNoWAL(backupDir: backupDir)) != nil else { return nil }
         guard let db = try? ParsedDatabase(backupDir: backupDir),
@@ -118,16 +45,6 @@ enum FullBackupManifestDirectReader {
         return hit
     }
 
-    /// Every row's raw `file` blob in ONE walk of the Files
-    /// B-tree, calling the handler with (fileID, blob) per
-    /// row. This is the query-free replacement for the old
-    /// `SELECT fileID, file FROM Files`: a single pass loads
-    /// all blobs without SQL, and without the per-row full
-    /// walk that fileBlob does (fileBlob re-reads the whole
-    /// DB file per call — 45,814 walks for a 45,814-row
-    /// backup). Used by rawFileBlobs (modified detection),
-    /// the max-inode scan, and the mbdx rebuild. Throws the
-    /// specific manifest error when the DB cannot be read.
     static func enumerateFileBlobs(backupDir: URL, _ body: (String, Data) -> Void) throws {
         try ensureNoWAL(backupDir: backupDir)
         let db = try ParsedDatabase(backupDir: backupDir)
@@ -140,11 +57,6 @@ enum FullBackupManifestDirectReader {
         }
     }
 
-    /// Light check (exists, non-empty, valid header, page 1
-    /// parses, Files table present). Used by the
-    /// startBackup post-run check so a finished backup with
-    /// a bad manifest is surfaced immediately instead of
-    /// only at first browse.
     static func validateManifest(backupDir: URL) -> Result<Void, FullBackupManifestError> {
         do {
             try ensureNoWAL(backupDir: backupDir)
@@ -165,9 +77,6 @@ enum FullBackupManifestDirectReader {
         sqlite3_close_v2(handle)
     }
 
-    /// Run one wal_checkpoint PRAGMA and return its
-    /// (busy, log, checkpointed) row, or nil when the
-    /// PRAGMA could not be prepared or returned no row.
     private static func checkpointRow(handle: OpaquePointer, mode: String) -> (busy: Int32, log: Int32, checkpointed: Int32)? {
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(handle, "PRAGMA wal_checkpoint(\(mode))", -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
@@ -190,27 +99,6 @@ enum FullBackupManifestDirectReader {
             print("[FullBackup] WAL checkpoint: Manifest.db could not be opened for checkpointing")
             return false
         }
-        // PASSIVE first: it reports the TRUE frame counts.
-        // TRUNCATE resets the counters to (0, 0, 0), which
-        // proves nothing about how many frames were moved
-        // — and the old code then required the sidecar files
-        // to be gone. But SQLite only deletes them when the
-        // LAST connection closes, so a leaked writer
-        // connection (or any other open connection) made
-        // the checkpoint report (0, 0, 0) forever while the
-        // sidecars survived — device-proven 2026-12-04:
-        // ~28x "busy=0 log=0 checkpointed=0" + "sidecars
-        // survive the checkpoint" on a fresh process and
-        // after Create Folder. The safety property is not
-        // "the files are gone" but "every WAL frame is in
-        // the main file" — and a PASSIVE row proves exactly
-        // that: busy==0 and checkpointed==log means all
-        // frames present at checkpoint time are now in the
-        // main file. So: PASSIVE, then TRUNCATE (best
-        // effort, resets the WAL), then PASSIVE again — the
-        // second PASSIVE row is the proof (after a
-        // successful TRUNCATE it reads (0, 0, 0) because
-        // the WAL is empty, which is the complete state).
         if let passive = checkpointRow(handle: handle, mode: "PASSIVE") {
             print("[FullBackup] WAL checkpoint (PASSIVE): busy=\(passive.busy) log=\(passive.log) checkpointed=\(passive.checkpointed)")
         }
@@ -228,26 +116,11 @@ enum FullBackupManifestDirectReader {
         }
         let gone = !fm.fileExists(atPath: walURL.path) && !fm.fileExists(atPath: shmURL.path)
         if !gone {
-            // The manifest is complete (proven by the PASSIVE
-            // row above); the sidecar files survive only
-            // because another connection still holds the
-            // database open. They are empty vestiges (0
-            // frames left); reading the main file is safe,
-            // and a later clean close removes them. Never
-            // delete them by hand: a -wal that still held
-            // frames would lose rows.
             print("[FullBackup] WAL checkpoint: sidecars survive the checkpoint (another connection is open) — manifest is complete, reading anyway")
         }
         return true
     }
 
-    /// Checkpoint any WAL sidecars away, then report
-    /// uncheckpointed WAL ONLY when the checkpoint itself
-    /// failed. Every read entry point (listFiles, fileBlob,
-    /// enumerateFileBlobs, validateManifest) goes through
-    /// here, so browse, template derivation, modified
-    /// detection, Save and the post-backup check all see a
-    /// checkpointed manifest.
     static func ensureNoWAL(backupDir: URL) throws {
         guard checkpointWALIfNeeded(backupDir: backupDir) else {
             throw FullBackupManifestError(message: manifestMessage("Manifest.db has uncheckpointed WAL data — the backup may be incomplete."))
@@ -330,9 +203,6 @@ enum FullBackupManifestDirectReader {
             self.pageCount = data.count / pageSize
         }
 
-        /// Page N (1-based). A page past the end of the
-        /// file — or a partial trailing page — is truncation
-        /// or corruption at that page.
         func page(_ number: Int) throws -> Data {
             guard number >= 1, number <= pageCount else {
                 throw FullBackupManifestError(message: FullBackupManifestDirectReader.manifestMessage("Manifest.db is truncated or corrupt at page %d.", number))
@@ -344,9 +214,6 @@ enum FullBackupManifestDirectReader {
             return data.subdata(in: start..<(start + pageSize))
         }
 
-        /// The rootpage of the Files table, from page 1's
-        /// sqlite_master B-tree. Specific error when the
-        /// table is absent.
         func filesTableRootPage() throws -> Int {
             var found: Int? = nil
             try walkTable(rootPage: 1) { values, _ in
@@ -362,10 +229,6 @@ enum FullBackupManifestDirectReader {
             return root
         }
 
-        /// Walk a table B-tree in rowid order, calling the
-        /// handler with each row's parsed record values.
-        /// Interior pages are descended left-to-right
-        /// (children prepended in order, rightmost last).
         func walkTable(rootPage: Int, handler: ([SQLiteValue], Int64) throws -> Void) throws {
             var stack: [Int] = [rootPage]
             while let pageNumber = stack.first {
@@ -411,9 +274,6 @@ enum FullBackupManifestDirectReader {
             }
         }
 
-        /// One leaf cell's full payload (following the
-        /// overflow chain when the payload is large) plus
-        /// its rowid.
         func readPayload(pageData pg: Data, cellOffset: Int, pageNumber: Int) throws -> (Data, Int64) {
             var off = cellOffset
             let (payloadLength, next1) = try readVarint(pg, at: off, pageNumber: pageNumber)
@@ -442,10 +302,6 @@ enum FullBackupManifestDirectReader {
             return (out, Int64(rowid))
         }
 
-        /// Overflow pages: 4-byte next-page pointer, then
-        /// (usable - 4) bytes of payload, until the payload
-        /// is complete. A dangling pointer, a loop, or a
-        /// chain that ends early is corruption at that page.
         func readOverflow(firstPage: Int, totalLength: Int, localLength: Int) throws -> Data {
             var out = Data()
             var remaining = totalLength - localLength

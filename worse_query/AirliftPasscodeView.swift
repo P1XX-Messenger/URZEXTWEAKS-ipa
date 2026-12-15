@@ -1,18 +1,4 @@
 // MARK: - Airlift Passcode Theme page
-//
-// Clean rebuild of aircard's PasscodeThemeTab (ContentView.swift) on the
-// WorkTweaks page scaffolding (WTGlassPage / WTSectionCard).
-// Mode picker (Apply .passthm / Create Theme), .passthm import, key preview
-// grid (1-9, *, 0, #), per-digit photo picker in creator mode, Save .passthm
-// export, language + bold pickers, flash button with progress + log.
-//
-// Notes:
-// - `*` and `#` appear in the preview grid as plain keys: aircard's staging
-//   rules define no filenames for them, so they can never carry a theme image.
-// - No respring/restart button anywhere: restart is manual-guide only in
-//   WorkTweaks. After a successful flash the user just locks the iPhone.
-// - Flash needs a pairing file; without one the page says so honestly and
-//   points at Sandbox -> Utilities -> Get Pairing File.
 
 import SwiftUI
 import UIKit
@@ -564,18 +550,10 @@ struct AirliftPasscodeView: View {
 }
 
 // MARK: - Keypad preview grid (dialer order: 1-9, *, 0, #)
-//
-// `*` and `#` are plain keys: aircard's staging rules define no filenames
-// for them, so no theme image can ever exist for them.
 
 struct KeypadPreviewGrid: View {
     let keys: [String: UIImage]
 
-    // The dial-pad stays 3 columns at every size (it is a
-    // phone keypad, not a card grid) — but the key circles
-    // scale with Dynamic Type instead of staying a fixed
-    // 64pt, so the scaled digit never clips out of its
-    // circle at Large Text.
     @ScaledMetric(relativeTo: .title2) private var keySize: CGFloat = 64
 
     private var cells: [(digit: String, letters: String)] {

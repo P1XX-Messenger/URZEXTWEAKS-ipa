@@ -1,11 +1,5 @@
 // MARK: - PosterBoard wallpaper-maker template
-//
-// Byte-exact template files for the descriptor the maker builds.
-// The Floating layer is Pocket Poster's blank 3176x3176 layer
 // (GPL-3.0, leminlimez/Pocket-Poster — see License & Credits);
-// providerInfo.plist is the same file's NSKeyedArchiver blob.
-// The Background layer is generated per wallpaper (frames +
-// main.caml + index.xml), so it is not stored here.
 
 enum PosterBoardTemplate {
     /// Blank Floating layer (3176x3176, no contents).

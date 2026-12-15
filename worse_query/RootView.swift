@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// The five main tabs, Sandbox first: it is the app's front door
-/// (it holds the "Start Tweaks Feature" master switch). RootView
-/// owns the selection so other views (e.g. the locked Tweaks tab)
-/// can ask to jump to a specific tab. Exactly five tabs, so iOS
-/// never builds a "More" tab.
 enum AppTab: Hashable {
     case sandbox, tweaks, extra, backup, log
 }
@@ -13,30 +8,9 @@ struct RootView: View {
     @StateObject private var console = Console()
     @StateObject private var gestalt = GestaltManager.shared
     @StateObject private var respringCenter = RespringCenter.shared
-    /// Language store (v7.0): drives the flag theme and every
-    /// translated string. Shared singleton, also injected into
-    /// the environment by WorkTweaksApp.
     @StateObject private var langStore = WTLangStore.shared
-    /// Subscription deep-link results (round 2): the website
-    /// sends the user back with worktweaks://subscribe?... —
-    /// the handler verifies the code and posts a notice here,
-    /// shown as an alert whatever screen is up (intro, tabs,
-    /// or unsupported). Nil most of the time.
-    @StateObject private var deepLinkNotice = SubscriptionDeepLinkHandler.shared
-    /// Persists across launches: the v2.0 Welcome is shown only
-    /// until the user taps "Get Started" once (and again only after
-    /// a reinstall, which wipes the app's defaults). A new key for
-    /// v2.0, so everyone sees the new Welcome once after updating.
     @AppStorage("wt.welcomeV2Seen") private var welcomeSeen = false
     @State private var selectedTab: AppTab = .sandbox
-    /// Armed only after the tab view has finished its first
-    /// appearance pass. TabView writes its initial selection back
-    /// through the binding when it first appears, which fires
-    /// `.onChange` with no user tap — that was the automatic swipe
-    /// sound at launch (and right after the Welcome intro's
-    /// "Get Started"). A real tab tap can only arrive after the
-    /// first appearance completes, so gating on this flag keeps
-    /// the swipe sound on user switches only.
     @State private var tabSoundArmed = false
 
     var body: some View {
@@ -50,24 +24,8 @@ struct RootView: View {
                 UnsupportedView()
             }
         }
-        // The tint follows the selected language's theme
-        // color (blue for English, red for Indonesian/
-        // Chinese/Vietnamese, dark blue for Russian) — it
-        // drives toggles, the selected tab, the segmented
-        // picker and links app-wide.
         .tint(langStore.theme.accent)
         .environmentObject(langStore)
-        // Subscription deep-link notice (round 2): success
-        // ("Plus/Pro activated") or a specific error from
-        // the website's return link. Dismissing clears it.
-        .alert(deepLinkNotice.notice?.title ?? "", isPresented: Binding(
-            get: { deepLinkNotice.notice != nil },
-            set: { if !$0 { deepLinkNotice.notice = nil } }
-        )) {
-            Button(langStore.tr("OK")) { deepLinkNotice.notice = nil }
-        } message: {
-            Text(deepLinkNotice.notice?.message ?? "")
-        }
         // mond: root overlay presenting the respring web view.
         .overlay {
             if respringCenter.show {
@@ -123,24 +81,12 @@ struct RootView: View {
             guard tabSoundArmed else { return }
             SoundEffects.playSwipe()
         }
-        // Tab switches animate with the intro's spring
-        // (item 19): the same `.introLiquid` glide as the
-        // intro entrance, replacing the short 0.25s menu
-        // ease — the crossfade now settles instead of
-        // snapping, and each tab's hero drops in again on
-        // arrival (WTPageHeader's `.wtHeroDropIn()`).
         .animation(.introLiquid, value: selectedTab)
         .onAppear {
             console.start()
             WTRustLog.install()
             gestalt.load()
-            // Automatic update detection (fix round 10, Task H):
-            // once per launch, compare the latest GitHub release
-            // with the running version. Silent on failure.
             UpdateChecker.shared.checkIfNeeded()
-            // Arm the tab-switch sound after this appearance pass:
-            // any selection "change" before now is TabView's own
-            // initial sync, not a tap.
             DispatchQueue.main.async { tabSoundArmed = true }
         }
     }

@@ -4,27 +4,7 @@ import SQLite3
 import Darwin
 
 // MARK: - Voice Memos export + AI cache (engine)
-//
-// Two read-mostly tools on one page, following the
-// Erosion-CN mechanisms in VoiceMemosAIView.swift (see
 // License & Credits):
-//
-//  - Voice Memos: find the com.apple.VoiceMemos container
-//    (and its group.com.apple.VoiceMemos.shared group), read
-//    CloudRecordings.db from a clonefile snapshot — never
-//    opened in place, never written — and export selected
-//    recordings as .m4a files with their original titles,
-//    as a batch ZIP in this app's Documents.
-//  - AI cache: read-only size probes (depth <= 4) of the
-//    translationd + mediaanalysisd system groups and the
-//    Translate / VoiceMemos / Shortcuts containers. "Delete
-//    cache" removes ONLY files under Library/Caches inside
-//    those targets — Caches is regenerable cache by iOS
-//    convention, and the models live elsewhere and are never
-//    touched. Erosion-CN never implemented the delete; the
-//    cache-vs-model line here is that Caches boundary.
-//
-// Every step logs with a [VoiceMemos] / [AICache] prefix.
 
 struct VoiceMemoRecording: Identifiable {
     let id = UUID()
@@ -186,9 +166,6 @@ final class VoiceMemosAI: ObservableObject {
             return
         }
 
-        // 6. Read the rows, resolve each audio file. The
-        // direct joins need grants on the roots held for the
-        // whole loop — fileExists returns false without one.
         let searchRoots = roots + [Self.mediaRecordingsPath]
         var rootHandles: [Int64] = []
         for root in searchRoots {
@@ -309,9 +286,6 @@ final class VoiceMemosAI: ObservableObject {
         return nil
     }
 
-    /// Find the shared group container by pathleak scan +
-    /// identifier match (the fork's pattern). Slow — call
-    /// off the main thread. Nil when not found.
     private func findGroupContainer() -> String? {
         let root = "/var/mobile/Containers/Shared/AppGroup"
         guard let children = wtPathleakChildren(root) else { return nil }
@@ -384,10 +358,6 @@ final class VoiceMemosAI: ObservableObject {
 
     // MARK: Export
 
-    /// Copy the selected recordings into staging (one grant
-    /// per container root) and zip them to this app's
-    /// Documents/VoiceMemosExports/<date>.zip. The database
-    /// is never written.
     func exportSelected() {
         let selected = recordings.filter { $0.isSelected }
         guard !selected.isEmpty, !isExporting else { return }
@@ -534,9 +504,6 @@ final class VoiceMemosAI: ObservableObject {
         }
     }
 
-    /// Delete ONLY files under Library/Caches inside the
-    /// probed targets. Models live outside Library/Caches
-    /// and are never touched. Reports the freed bytes.
     func deleteAICaches() {
         guard !isDeletingCache, aiTargets.contains(where: { $0.cachesBytes > 0 }) else { return }
         isDeletingCache = true
@@ -576,9 +543,6 @@ final class VoiceMemosAI: ObservableObject {
         return "Deleted \(deleted) cache file(s), freeing \(wtFormatSize(freed)). Models were not touched — only files under Library/Caches were deleted."
     }
 
-    /// Delete regular files under a directory (recursively,
-    /// symlinked dirs never descended into, directories
-    /// kept). Returns (deleted count, freed bytes).
     private func deleteFilesOnly(under dir: String) -> (Int, Int64) {
         var count = 0
         var freed: Int64 = 0
@@ -611,9 +575,6 @@ final class VoiceMemosAI: ObservableObject {
         var bytes: Int64 = 0
     }
 
-    /// File count + bytes under a path. maxDepth < 0 means
-    /// unlimited. Symlinked directories are never descended
-    /// into.
     private func probeTree(path: String, maxDepth: Int) -> TreeStats {
         var stats = TreeStats()
         probeTreeRecursive(dir: path, depth: 1, maxDepth: maxDepth, stats: &stats)

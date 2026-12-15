@@ -32,15 +32,6 @@ enum DeviceFrontPhoto {
         let frontClass: FrontClass
     }
 
-    /// ProductType -> front class. ProductTypes verified:
-    /// 11/12/13 families from libimobiledevice's device
-    /// database + Lirum Labs identifier reference (both
-    /// agree); 14 and up from the PC ProductTypeCatalog
-    /// (WorkTweaks-PC product-types.json, which also
-    /// records dynamicIsland true/false per model).
-    /// iPhone SE (2nd/3rd gen) has a Home button, no notch
-    /// and no Dynamic Island — it has no class and is
-    /// deliberately absent here.
     static let models: [Model] = [
         // Big notch — iPhone 11 / 12 (no photo yet).
         Model(productType: "iPhone12,1", marketingName: "iPhone 11", frontClass: .bigNotch),
@@ -74,27 +65,14 @@ enum DeviceFrontPhoto {
         Model(productType: "iPhone18,2", marketingName: "iPhone 17 Pro Max", frontClass: .regularDynamicIsland),
         Model(productType: "iPhone18,3", marketingName: "iPhone 17", frontClass: .regularDynamicIsland),
         Model(productType: "iPhone18,4", marketingName: "iPhone Air", frontClass: .regularDynamicIsland),
-        // Small Dynamic Island — iPhone 18. NO ProductType
-        // is known for it yet (unreleased) and no photo
-        // exists, so there is no row to add here. When the
-        // ProductType is known, add the row mapping to
-        // .smallDynamicIsland and add the
-        // DeviceFrontSmallDI imageset — do not reuse
-        // another class's photo.
     ]
 
     static func model(for productType: String) -> Model? {
         models.first { $0.productType == productType }
     }
 
-    /// The front class of THIS iPhone, if it is a known
-    /// model. Detection is machineName() — the same call
-    /// the info card already prints.
     static var currentModel: Model? { model(for: machineName()) }
 
-    /// The asset to show for THIS iPhone, or nil when its
-    /// class has no verified photo (big notch, small
-    /// Dynamic Island) or the model is unknown.
     static var currentAssetName: String? {
         currentModel?.frontClass.assetName
     }
@@ -102,12 +80,6 @@ enum DeviceFrontPhoto {
 
 // MARK: - The card photo view
 
-/// Front photo for the detected class, for insertion into
-/// the Sandbox info card (PATCHES-CARD-FRONT.md §1).
-/// Image-only: no text, no new strings, no color logic —
-/// the front view makes the round-1 color detection
-/// irrelevant. Renders nothing at all when the class has
-/// no verified photo or the model is unknown.
 struct DeviceFrontPhotoView: View {
     var body: some View {
         if let assetName = DeviceFrontPhoto.currentAssetName {

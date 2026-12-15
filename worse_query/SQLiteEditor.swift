@@ -4,33 +4,6 @@ import SQLite3
 import Darwin
 
 // MARK: - SQLite table editor (engine)
-//
-// Opens a .sqlite/.db file from App Data as editable tables.
-// New work — Erosion-CN has no SQLite editor, only read-only
-// snapshots — following the same snapshot rules as the
-// Battery page:
-//
-//  - The database is never opened in place. It is cloned
-//    (clonefile, copyItem fallback) with its -wal / -shm
-//    sidecars into a private temp dir, and the clone is what
-//    SQLite opens — read-write, since this is an editor.
-//  - A WAL-lock check runs first: a -wal modified within 10
-//    seconds means the owning app is still writing — the
-//    editor refuses to open, like the Save Vault's hard
-//    block. Close the target app first.
-//  - Before the first save, a pristine backup of the original
-//    file is taken in the shared AppDataBackups store (the
-//    same store the hex editor uses — see AppDataManager).
-//    Saving refuses to proceed without that backup.
-//  - Saving applies the edits to the clone through SQLite,
-//    then writes the clone back over the original in place
-//    (truncate + write, verified by re-reading) and deletes
-//    the original's stale -wal / -shm, which belong to the
-//    old generation and must never replay over the new file.
-//
-// Every step logs with a [SQLite] prefix. At most 200 rows
-// per table are loaded — save-game databases can be large,
-// and the editor is for targeted edits, not bulk dumps.
 
 struct SQLiteColumn: Identifiable {
     let id = UUID()
@@ -222,9 +195,6 @@ final class SQLiteDatabaseEditor: ObservableObject {
         return dest
     }
 
-    /// The file's own -wal / -shm, when one was modified
-    /// within the last 10 seconds — the owning app is still
-    /// writing. Nil otherwise.
     private func activeWALFile() -> String? {
         let now = Date().timeIntervalSince1970
         for suffix in ["-wal", "-shm"] {
@@ -237,9 +207,6 @@ final class SQLiteDatabaseEditor: ObservableObject {
         return nil
     }
 
-    /// The app container root for a file under
-    /// /var/mobile/Containers/Data/Application/<UUID>/…,
-    /// or nil when the path is not in a container.
     static func containerRoot(ofFilePath path: String) -> String? {
         let marker = "/Containers/Data/Application/"
         guard let range = path.range(of: marker) else { return nil }
@@ -361,9 +328,6 @@ final class SQLiteDatabaseEditor: ObservableObject {
         print("[SQLite] \(out.count) row(s) from \(table) (total \(totalRowCount))")
     }
 
-    /// The cell's value as loaded, for the changed highlight
-    /// in the view. Nil when the row is gone (e.g. after an
-    /// add/delete reload).
     func originalCell(rowid: Int64, colIndex: Int) -> SQLiteCell? {
         guard let row = originalRows.first(where: { $0.rowid == rowid }),
               colIndex < row.values.count else { return nil }
@@ -407,9 +371,6 @@ final class SQLiteDatabaseEditor: ObservableObject {
         selectTable(table)
     }
 
-    /// Apply the in-memory edits to the clone through SQLite,
-    /// then write the clone back over the original (after a
-    /// pristine backup). Runs off the main thread.
     func save(manager: AppDataManager) {
         guard let handle = db, let table = selectedTable, !isSaving else { return }
         isSaving = true

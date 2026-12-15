@@ -1,18 +1,6 @@
 import SwiftUI
 
 // MARK: - Wi-Fi File Sharing page
-//
-// Start/stop the local HTTP file server (WiFiShareServer):
-// the phone's address and the per-session PIN are shown here
-// — a browser on the same Wi-Fi opens the address, signs in
-// as "worktweaks" with the PIN, and can fetch zip saves,
-// drop .tendies files and deploy packages, or browse this
-// app's Documents folder.
-//
-// The server stops by itself when this page is left or the
-// app goes to the background — iOS suspends background
-// sockets anyway, so a server left running would only fail
-// silently. Keep this page open while transferring.
 
 struct WiFiShareView: View {
     @EnvironmentObject private var wtLang: WTLangStore
