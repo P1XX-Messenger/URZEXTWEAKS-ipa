@@ -21,6 +21,15 @@
           "version": "8.0",
           "buildVersion": "1",
           "date": "2026-12-15",
+          "localizedDescription": "WorkTweaks Free v8.0.2-free",
+          "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.2-free/WorkTweaks-unsigned.ipa",
+          "size": 85767483,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "8.0",
+          "buildVersion": "1",
+          "date": "2026-12-15",
           "localizedDescription": "Free fork of WorkTweaks v8.0.1. Subscription and premium gating removed.",
           "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.1-free/WorkTweaks-unsigned.ipa",
           "size": 139770640,
@@ -29,9 +38,9 @@
       ],
       "version": "8.0",
       "versionDate": "2026-12-15",
-      "versionDescription": "Free fork of WorkTweaks v8.0.1. Subscription and premium gating removed.",
-      "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.1-free/WorkTweaks-unsigned.ipa",
-      "size": 139770640,
+      "versionDescription": "WorkTweaks Free v8.0.2-free",
+      "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.2-free/WorkTweaks-unsigned.ipa",
+      "size": 85767483,
       "appPermissions": {
         "entitlements": [
           "com.apple.security.application-groups",
