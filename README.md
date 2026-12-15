@@ -184,6 +184,14 @@ The AGPL-3.0 license above covers **WorkTweaks only**. It does not apply to Sign
 
 WorkTweaks is distributed as an unsigned IPA. iLoader, SideInstaller, and Feather sign the IPA with a provisioning profile that must include WorkTweaks' App Group registered under your own team; LiveContainer runs the unsigned IPA as a guest app without signing. With a free Apple ID, sideloaded apps expire after about 7 days and must be refreshed.
 
+**Option 0 — SideStore source (on-device, recommended).** This repo is a SideStore/AltStore source. In **SideStore**, open **Sources**, tap **+**, and add:
+
+```
+https://raw.githubusercontent.com/s0las16/worktweaks-free/main/apps.json
+```
+
+Then open **WorkTweaks Free** from the source and tap **Get**. SideStore signs it with your own Apple ID, registering the App Group under your team, and shows updates when a new release is added to the source. The same URL works in AltStore. Refresh the app in SideStore every 7 days if you use a free Apple ID.
+
 **Option 1 — iLoader (desktop).** Install with **[iLoader](https://iloader.app)** — the free sideloading tool for Windows, macOS, and Linux (download it only from the official site, iloader.app). Open iLoader, sign in with your Apple ID, connect your device by USB, choose **Install IPA**, and select the WorkTweaks `.ipa`. iLoader registers the App Group under your team as part of signing.
 
 **Option 2 — SideInstaller (desktop).** Install with **SideInstaller** — the free sideloading tool by FrizzleM ([github.com/FrizzleM/SideInstaller](https://github.com/FrizzleM/SideInstaller)). Open SideInstaller, sign in with your Apple ID, choose **Install IPA**, and select the WorkTweaks `.ipa`. SideInstaller registers the App Group under your team as part of signing.

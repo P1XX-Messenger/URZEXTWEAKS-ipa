@@ -1,0 +1,45 @@
+{
+  "name": "WorkTweaks Free",
+  "identifier": "com.s0las16.worktweaks-free",
+  "subtitle": "WorkTweaks with no paywall",
+  "description": "WorkTweaks with all subscription/premium gating removed: every feature is unlocked and free. Free fork of adnan120hz/worktweaks (AGPL-3.0).",
+  "iconURL": "https://raw.githubusercontent.com/s0las16/worktweaks-free/main/worse_query/AppIcon-US.png",
+  "website": "https://github.com/s0las16/worktweaks-free",
+  "tintColor": "#3478F6",
+  "apps": [
+    {
+      "name": "WorkTweaks Free",
+      "bundleIdentifier": "cc.forcequit.worse-query",
+      "developerName": "adnan120hz (fork by s0las16)",
+      "subtitle": "All features unlocked",
+      "localizedDescription": "WorkTweaks with all subscription/premium gating removed: every feature is unlocked and free. Free fork of adnan120hz/worktweaks (AGPL-3.0).",
+      "iconURL": "https://raw.githubusercontent.com/s0las16/worktweaks-free/main/worse_query/AppIcon-US.png",
+      "tintColor": "#3478F6",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "8.0",
+          "buildVersion": "1",
+          "date": "2026-12-15",
+          "localizedDescription": "Free fork of WorkTweaks v8.0.1. Subscription and premium gating removed.",
+          "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.1-free/WorkTweaks-unsigned.ipa",
+          "size": 139778269,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "8.0",
+      "versionDate": "2026-12-15",
+      "versionDescription": "Free fork of WorkTweaks v8.0.1. Subscription and premium gating removed.",
+      "downloadURL": "https://github.com/s0las16/worktweaks-free/releases/download/v8.0.1-free/WorkTweaks-unsigned.ipa",
+      "size": 139778269,
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups",
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
