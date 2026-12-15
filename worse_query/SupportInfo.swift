@@ -25,11 +25,6 @@ struct SupportedRelease: Identifiable {
     let notes: String
     /// e.g. "September 28, 2026"
     let releaseDate: String
-    /// True when only a subset of features is supported on this
-    /// build (App Data + Airlift). iOS 17, iOS 18 and iOS 26 are partial,
-    /// and so are iOS 27.3 Beta 2, Beta 3 and RC (fix round 3,
-    /// item 26 — worse_query is patched in 27.3 beta 2, so beta 2 and
-    /// later cannot be fully supported; beta 1 is fully supported).
     let partial: Bool
 
     var id: String { build }
@@ -44,14 +39,6 @@ struct SupportedRelease: Identifiable {
 }
 
 enum SupportInfo {
-    /// The allowlist — user-specified for v2.0, used verbatim.
-    /// Public betas share builds with developer betas, so each
-    /// unique build appears once with both names in its notes.
-    /// iOS 17, iOS 18 and iOS 26 are partially supported: App Data and
-    /// Airlift only. iOS 27 is fully supported up to 27.2.1 and
-    /// 27.3 Beta 1; iOS 27.3 Beta 2, Beta 3 and RC are partially
-    /// supported too (fix round 3, item 26 — worse_query is patched
-    /// in 27.3 beta 2).
     static let supportedReleases: [SupportedRelease] = [
         SupportedRelease(version: "iOS 18.0 Beta 1", build: "22A5282m", notes: "Developer Beta 1", releaseDate: "June 10, 2024", partial: true),
         SupportedRelease(version: "iOS 18.0 Beta 2", build: "22A5297f", notes: "Developer Beta 2 / Public Beta 1", releaseDate: "June 24, 2024", partial: true),
@@ -100,14 +87,6 @@ enum SupportInfo {
         SupportedRelease(version: "iOS 27.2", build: "24B119", notes: "Final Release", releaseDate: "October 26, 2026"),
         SupportedRelease(version: "iOS 27.2.1", build: "24B156", notes: "Bug Fix Patch", releaseDate: ""),
         SupportedRelease(version: "iOS 27.3 Beta 1", build: "24C5037i", notes: "Developer + Public Beta", releaseDate: "November 3, 2026"),
-        // iOS 27.3 Beta 2, Beta 3 and RC — partially supported
-        // (fix round 3, item 26). Builds are the user's list, in
-        // order: 24C5049d is Beta 2 (worse_query patched here),
-        // 24C5049f is Beta 3, 24C5058a and 24C65 are the RC group.
-        // The exact RC sub-label for 24C65 is unverified, so both
-        // RC builds carry the RC group label rather than an
-        // invented "RC 2". Release dates are unknown ("", as for
-        // the other dateless rows in this table).
         SupportedRelease(version: "iOS 27.3 Beta 2", build: "24C5049d", notes: "Developer Beta 2", releaseDate: "", partial: true),
         SupportedRelease(version: "iOS 27.3 Beta 3", build: "24C5049f", notes: "Developer Beta 3", releaseDate: "", partial: true),
         SupportedRelease(version: "iOS 27.3 RC", build: "24C5058a", notes: "Release Candidate", releaseDate: "", partial: true),
@@ -131,27 +110,6 @@ enum SupportInfo {
         return String(cString: buffer)
     }
 
-    /// The allowlist entry matching this device, if any.
-    /// iOS 17 builds match the Airlift table too (fix round 10,
-    /// Task G): the App Data scan via Airlift needs the app to
-    /// launch on iOS 17 as partially supported, instead of
-    /// showing the unsupported screen. Every 17 row is partial,
-    /// so the app opens in its App Data + Airlift-only mode.
-    ///
-    /// Fix round 8, item 4: an unlisted build inside the
-    /// supported range synthesizes a PARTIAL entry from the
-    /// device's own version/build — no build number is
-    /// invented, the entry IS the device's build. The tables
-    /// name every verified build, but Apple ships point
-    /// releases and reissues between them (iOS 18.1, 18.5,
-    /// 26.7, 27.1.x, unlisted betas, ...); a device on one
-    /// of those used to get the unsupported screen and could
-    /// not deploy anything, even though the deploy gates
-    /// below already range-fallback for unlisted builds.
-    /// The range runs from the first listed iOS 17 build
-    /// (21A5248v) to the last listed build (24C65, iOS 27.3
-    /// RC). Builds outside it — older than iOS 17.0 or newer
-    /// than 27.3 RC — still land on the unsupported screen.
     static var matchedRelease: SupportedRelease? {
         if let exact = supportedReleases.first(where: { $0.build == deviceBuild })
             ?? airliftIOS17Releases.first(where: { $0.build == deviceBuild }) {
@@ -212,26 +170,7 @@ enum SupportInfo {
         "iOS \(deviceVersion) (\(deviceBuild))"
     }
 
-    // MARK: - Deploy method availability (v8.0)
-    //
-    // Deploy package has exactly two methods, each gated to its
-    // own iOS range. The main launch gate above (isSupported)
-    // now also opens for iOS 17 (fix round 10, Task G — the
-    // App Data scan via Airlift needs the app to launch there);
-    // these rows and gates only decide which Deploy method a
-    // device is offered.
-    //
-    //   Normal — iOS 26.0 (23A341) to iOS 27.3 beta 1 (24C5037i).
-    //     worse_query is patched in iOS 27.3 beta 2 (24C5049d).
-    //   Airlift — iOS 17 / 18 / 26 / 27, with iOS 27 capped at
-    //     max 27.2 beta 2 (24B5089g).
-    //
-    // iOS 17 rows (below) come verbatim from the user-provided
-    // v80-ios17-versions.md — betas 17.0b1 21A5248v through
-    // 17.7.1 RC 21H216, releases 17.0 21A329 through 17.7.2
-    // 21H221, multi-build versions expanded to one row per
-    // build. iOS 18/26/27 rows are the supportedReleases table
-    // above (already in v7.0) — no new tables for them.
+    // MARK: - Deploy method availability
 
     /// The iOS 17 builds Airlift supports. Kept apart from
     /// supportedReleases on purpose: iOS 17 is NOT a fully
@@ -365,38 +304,12 @@ enum SupportInfo {
     static var normalDeployAvailable: Bool { normalDeployGate == .available }
     static var airliftDeployAvailable: Bool { airliftDeployGate == .available }
 
-    // MARK: - PosterBoard method availability (v8.0)
-    //
-    // Normal writes through the worse_query escape, so it
-    // shares Normal Deploy's range: iOS 26.0 .. iOS 27.3 beta 1.
-    // worse_query is patched in iOS 27.3 beta 2 (24C5049d).
-    //
-    // Via Airlift used to be capped the same way AND still
-    // needed the local escape to resolve the PosterBoard
-    // container and read the store version first — on iOS 17/18
-    // the container could neither be resolved nor read, so
-    // there was nothing to stage into. Since fix round 8 the
-    // container is resolved over the Airlift tunnel and the
-    // store version is read from the package at import time,
-    // so its range is Deploy via Airlift's (iOS 17/18/26/27,
-    // iOS 27 capped at 27.2 beta 2). When the escape gate is
-    // above its maximum, both PosterBoard gates are closed
-    // and the page shows the honest blocked state.
+    // MARK: - PosterBoard method availability
 
     /// Normal PosterBoard import (worse_query path):
     /// iOS 26.0 .. iOS 27.3 beta 1.
     static var posterBoardEscapeGate: DeployGate { normalDeployGate }
 
-    /// PosterBoard import via Airlift: iOS 17 / 18 / 26 / 27,
-    /// iOS 27 capped at 27.2 beta 2 — the same range as Deploy
-    /// via Airlift. It used to start at iOS 26.0 because the
-    /// container and store version were resolved through the
-    /// local escape first; since fix round 8 the container is
-    /// resolved over the Airlift tunnel (al_find_app_container)
-    /// and the store version is read from the package's
-    /// container layout at import time, so iOS 17/18 are in
-    /// range too. On 27.3 beta 2+ the gate is above its
-    /// maximum and the page shows the honest blocked state.
     static var posterBoardAirliftGate: DeployGate {
         airliftDeployGate
     }

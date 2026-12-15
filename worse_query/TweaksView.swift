@@ -125,10 +125,6 @@ struct TweaksView: View {
     let console: Console
     @ObservedObject var manager: GestaltManager
     @EnvironmentObject private var wtLang: WTLangStore
-    /// Landscape detection (v8.0 fix round 4, item 18): the
-    /// tab-bar clearance and the locked-state scroll safety
-    /// below read the vertical size class — compact means
-    /// landscape on iPhone. Portrait never reads them.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Switches the TabView to the Sandbox tab (RootView owns the
@@ -144,14 +140,6 @@ struct TweaksView: View {
     @AppStorage("atomic_write") private var atomicWrite = true
     /// Master switch for this tab, flipped in the Sandbox tab.
     @AppStorage("wt.tweaksFeatureEnabled") private var tweaksEnabled = false
-    /// Tweaks UI choice, picked in the Sandbox tab (fix round 9,
-    /// item 9 — the UI menu is back): "new" = New UI (v8.0
-    /// library layout, the default), "aesthetic" = Aesthetic UI
-    /// (v7.0 two-column layout), "simple" = Simple UI (v1.0 list
-    /// layout, OldTweaksView). Applies to this tab only — every
-    /// other tab is untouched. Legacy values migrate: "old"
-    /// (the pre-v8.0 name for the v1 layout) reads as Simple,
-    /// "library" (the v6.0 name) reads as New.
     @AppStorage("wt.tweaksUIVersion") private var uiVersionRaw = "new"
 
     private enum TweaksUIVersion {
@@ -177,13 +165,6 @@ struct TweaksView: View {
     @State private var infoTitle: String?
     @State private var infoMessage: String = ""
     @State private var showRevertConfirm = false
-    /// Apply celebration (v8.0 fix round 3, item 21; window
-    /// fix round 4, item 1): the pop-up icons shown when
-    /// Apply succeeds, bursting alongside the Respring /
-    /// Restart dialog. The icons live in their own window one
-    /// level above the system dialog (see
-    /// ApplyCelebrationOverlay below), and that window never
-    /// takes taps, so the dialog stays fully usable.
     @State private var applyCelebration = ApplyCelebrationOverlay()
     /// Search: the toolbar button presents a dedicated
     /// full-screen search cover with its own header and results
@@ -204,11 +185,6 @@ struct TweaksView: View {
         NavigationStack {
             Group {
                 if tweaksEnabled && SupportInfo.tweaksMenuUnlocked {
-                    // Fix round 9, item 9: the UI menu is back —
-                    // three switchable Tweaks UIs, picked in the
-                    // Sandbox tab (wt.tweaksUIVersion). Same
-                    // engine, same state, same actions; only the
-                    // layout differs.
                     if uiVersion == .aesthetic {
                         aestheticView
                     } else if uiVersion == .simple {
@@ -300,10 +276,6 @@ struct TweaksView: View {
             } message: {
                 Text(manager.notice ?? "")
             }
-            // The Respring / Restart dialog appears directly on
-            // Apply success (fix round 10, Task E: the animated
-            // mascot popup is gone). Title, buttons and behavior
-            // unchanged.
             .confirmationDialog(wtLang.tr("Tweaks Applied"), isPresented: Binding(
                 get: { manager.showPostApplyChoice },
                 set: { manager.showPostApplyChoice = $0 }
@@ -314,11 +286,6 @@ struct TweaksView: View {
             } message: {
                 Text(wtLang.tr("Some tweaks — especially Apple Intelligence — only take effect after a full restart, not a respring."))
             }
-            // Apply celebration (v8.0 fix round 3, item 21;
-            // window fix round 4, item 1): the icons burst the
-            // moment the dialog appears and fade away on their
-            // own after ~2.5s. The dialog itself is untouched
-            // — same title, buttons, actions and wording.
             .onChange(of: manager.showPostApplyChoice) { _, isPresented in
                 if isPresented {
                     applyCelebration.show()
@@ -349,25 +316,6 @@ struct TweaksView: View {
     }
 
     // MARK: Apply celebration (v8.0 fix round 3, item 21;
-    // window fix round 4, item 1; multiplied round 4, item 2)
-    //
-    // Why a separate window: .confirmationDialog is a
-    // UIAlertController in its own window at .alert level, so
-    // no .overlay / .zIndex inside the app window can ever
-    // draw above it — round 3's five icons ended up blurred
-    // behind the dialog's frosted glass (2026-12-10
-    // screenshot). The celebration therefore lives in its own
-    // UIWindow one level above .alert, where the icons render
-    // crisp on top of the dialog. The window is
-    // non-interactive (and the SwiftUI view has hit testing
-    // off), so it can never swallow a tap meant for the
-    // Respring / Restart dialog: the dialog stays fully
-    // usable, same title, buttons, actions and wording.
-    // The icons are the same five emoji — 🥳 🤑 👋 🔥 🤩 —
-    // now 36 of them, scattered across the whole screen in
-    // varied sizes, each springing in with a staggered delay.
-    // The window hides itself after ~2.5s, or the moment the
-    // dialog closes.
 
     /// Owns the celebration window; one instance lives in
     /// @State so it survives view re-renders.
@@ -481,19 +429,6 @@ struct TweaksView: View {
                                 value: burst
                             )
                     }
-                    // Fix round 9, item 10: the celebration
-                    // keeps all 36 emojis exactly as they are
-                    // (the array above is untouched) and adds
-                    // one big slanted word in the middle —
-                    // "Success", translated into all 20
-                    // languages via L("Success") (the overlay
-                    // is a separate window, so it reads the
-                    // shared language store directly instead
-                    // of the environment). Large black italic,
-                    // tipped a further −6° for the slanted
-                    // look, white with a dark shadow so it
-                    // reads over any background, springing in
-                    // just after the first emojis (0.15s).
                     Text(L("Success"))
                         .font(.system(size: 56, weight: .black).italic())
                         .foregroundStyle(.white)
@@ -577,15 +512,6 @@ struct TweaksView: View {
     private var lockedView: some View {
         Group {
             if verticalSizeClass == .compact {
-                // Landscape (v8.0 fix round 4, item 18): the
-                // short viewport can clip this screen — mascots
-                // on, Large Text, or a small phone — and the
-                // plain VStack has no ScrollView to fall back
-                // on. Scroll instead of clipping: the content
-                // stays centered while it fits (minHeight +
-                // Spacers) and scrolls when it doesn't, with
-                // tab-bar clearance at the bottom so the
-                // button can scroll clear of the pill.
                 GeometryReader { proxy in
                     ScrollView {
                         VStack(spacing: 0) {
@@ -670,21 +596,7 @@ struct TweaksView: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    // MARK: - Aesthetic UI (v7.0 two-column layout)
-    //
-    // Fix round 9, item 9: the v7.0 Tweaks UI, recovered from
-    // the v7.0 tag — the two-column layout (a scrolling tweak
-    // column beside a fixed 150pt right column holding the
-    // identity card, the Sections picker and the Menus
-    // quick-access card), collapsing to one scrolling column
-    // at Large Text. Same cards, same toggles, same actions as
-    // the New UI: statusCard, warningCard, sectionCards(for:),
-    // actionsBlock and footerLinks are the current shared
-    // implementations; only identityMiniCard, sectionsCard,
-    // menusCard and menuRow are restored here (they were
-    // removed with the v8.0 revamp). The search toolbar stays
-    // (v7.0 had it); the large navigation title returns for
-    // this UI only (see the display-mode switch in body).
+    // MARK: - Aesthetic UI
 
     @ViewBuilder
     private var aestheticView: some View {
@@ -735,22 +647,12 @@ struct TweaksView: View {
     }
 
     private var aestheticTwoColumnView: some View {
-        // Fix round 10, item 2: the big title lives in the
-        // content now (the large navigation title overlapped
-        // the first cards — see body). Title first, then the
-        // two columns below it, so both columns start clear
-        // of the title at every text size.
         VStack(alignment: .leading, spacing: 12) {
             Text("WorkTweaks")
                 .font(.system(size: 34, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // Fix round 10, item 5: the same top-only
-                // gravity drop-in the New UI's header has —
-                // offset/opacity/blur/scale, top-anchored,
-                // replays on appearance. Top only, never the
-                // scroll.
                 .wtMenuTopDropIn()
             GeometryReader { proxy in
                 HStack(alignment: .top, spacing: 12) {
@@ -779,18 +681,6 @@ struct TweaksView: View {
                     }
                     .scrollIndicators(.hidden)
 
-                    // The right column is filled top-to-bottom:
-                    // a mini identity card at the top, the
-                    // Sections card held in the middle by
-                    // spacers, and a Menus quick-access card at
-                    // the bottom. Fix round 10, item 2: the
-                    // column is a ScrollView now — at its old
-                    // fixed height the Menus card's "Backup" row
-                    // slid behind the floating tab bar and could
-                    // never be reached. The minHeight keeps the
-                    // spread when the cards fit, and the bottom
-                    // clearance lets the last row scroll above
-                    // the tab bar when they don't.
                     ScrollView {
                         VStack(spacing: 0) {
                             identityMiniCard

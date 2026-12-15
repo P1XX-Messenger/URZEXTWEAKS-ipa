@@ -1095,19 +1095,6 @@ final class DeployManager: ObservableObject {
         return path
     }
 
-    /// Run the FFI's own canary (al_exploit_run) against one
-    /// target directory: it writes a canary file into the
-    /// directory through the AirTraffic symlink and reads it
-    /// back through the reverse symlink, returning JSON with
-    /// ok / exactBytesRecovered. This is the ONLY verification
-    /// the FFI offers — write_dir never reads atc's
-    /// post-FileComplete responses, so its rc=0 proves only
-    /// that messages were sent. The canary leaves the target
-    /// directory clean (the FFI moves the canary file back out
-    /// to Media and deletes it itself).
-    ///
-    /// Shared with PosterBoardManager (fix round 9) — the
-    /// same gate applies to every Airlift target folder.
     static func airliftCanaryConfirmed(targetDir: String, pairingPath: String) -> (confirmed: Bool, detail: String) {
         var outJSON: UnsafeMutablePointer<CChar>? = nil
         var outError: UnsafeMutablePointer<CChar>? = nil

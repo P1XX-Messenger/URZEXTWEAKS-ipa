@@ -1,39 +1,6 @@
 import SwiftUI
 
 // MARK: - Sandbox info card: real FRONT-view photo
-//
-// REWORK of the round-1 back-photo card (DeviceBackPhotoView.
-// swift — superseded, see PATCHES-CARD-FRONT.md §3 for
-// removal). The user corrected it 2026-12-09 ~21:52: NO back
-// photo anymore. The card shows the FRONT screen matching
-// the detected iPhone model, in the SAME spot in the info
-// card (PATCHES-A.md §1b insertion point — the one-line
-// swap is in PATCHES-CARD-FRONT.md §1). The Model / iOS
-// Version / Build / Support / Language rows are untouched.
-//
-// The card works in CLASSES, not per-model photos. The
-// class is the front feature the user named:
-//   * big notch          — iPhone 11 / 12
-//   * small notch        — iPhone 13 / 14
-//   * regular Dynamic Island — iPhone 15 / 16 / 17
-//   * small Dynamic Island   — iPhone 18
-// One REAL photo per class is the representative for every
-// model in that class (same notch / Dynamic Island size).
-// The photo is shown as-is, never stretched, never
-// redrawn. A class with no verified real photo renders
-// NOTHING — the card is unchanged on those models, never a
-// wrong class's photo.
-//
-// Mapping is by the ACTUAL front feature of the detected
-// ProductType — that is what "sesuai hp yang kedeteksi"
-// requires. Two deviations from a literal reading of the
-// user's shorthand, both factual, both flagged in
-// BUILD-NOTES-CARD-FRONT.md §4:
-//   * iPhone 14 Pro / Pro Max have a Dynamic Island, NOT
-//     a small notch — they map to regular Dynamic Island.
-//   * iPhone 16e / 17e have a notch (small, 13/14-style)
-//     and iPhone Air has a regular Dynamic Island — the
-//     user did not name them, they map by their real front.
 
 enum DeviceFrontPhoto {
 

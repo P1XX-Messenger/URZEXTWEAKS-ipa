@@ -253,17 +253,6 @@ enum FullBackupRestore {
     }
 
     // MARK: - Restore options
-    //
-    // Matches idevicebackup2's restore options (design doc
-    // §2.3) — with one deliberate difference: system files
-    // ARE restored. The old "never restore system files"
-    // choice made this feature pointless: its only added
-    // file lives in SystemPreferencesDomain, a system
-    // domain, so the device would skip it and Liquid Glass
-    // would stay on even after a successful restore. The
-    // other system files in the backup are identical to
-    // what is already on the phone, so restoring them is
-    // the same as a normal iTunes restore.
 
     static func restoreOptionsJSON() -> String {
         let options: [String: Any] = [

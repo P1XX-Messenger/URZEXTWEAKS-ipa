@@ -45,23 +45,6 @@ struct WelcomeView: View {
             // icon and the page titles.
             .padding(.top, 40)
 
-            // Six mascots — Tweaky plus his friends, a
-            // different character in each spot, the lineup
-            // rotating with the page (WTCardMascotRow's
-            // rotation, fix round 1) so every page shows a
-            // different six of the five slots — never the old
-            // uniform 4x-Tweaky frame. Three across the top
-            // band, three across the bottom (fix round 9,
-            // item 4 — more friends in the intro too; four
-            // used to sit one per corner). Decoration only,
-            // never intercepting taps. The top row sits in
-            // the band the TabView's top padding leaves open;
-            // the bottom row floats just above the floating
-            // pill and dots. Hidden entirely when mascots are
-            // off (fix round 10, Task F). The intro keeps its
-            // corners (fix round 6, item 3): unlike the
-            // cards, the intro HAS reserved bands top and
-            // bottom, so the friends never sit on text here.
             if mascotsEnabled {
                 let kinds = WTCardMascotRow.kinds(for: page)
                 VStack {
@@ -161,19 +144,6 @@ struct WelcomeView: View {
 }
 
 // MARK: - Intro hero drop-in
-//
-// The introducing text on every page (title + subtitle)
-// drops in from the top when its page becomes current: it
-// starts 28pt above its final place, transparent and blurred
-// (liquid glass), and slides down into place with a smooth
-// easeOut — the blur clears as it lands, a little slower
-// than the TabView's 0.35s page slide, so the text settles
-// just after the page lands. When the page is not current
-// the hero sits up and faded, so the next page's text always
-// enters from the top, swipe or tap, forward or back. The
-// rest of the page (cards, rows) keeps the plain horizontal
-// page slide — only the introducing text gets the vertical
-// drop, as the user asked.
 
 private struct IntroDropIn: ViewModifier {
     var isActive: Bool

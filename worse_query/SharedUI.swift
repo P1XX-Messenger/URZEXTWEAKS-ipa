@@ -102,20 +102,7 @@ extension View {
 // rows live inside the card, and the section footer becomes a
 // caption below it.
 
-// MARK: - Landscape tab-bar clearance (v8.0 fix round 4, item 18)
-//
-// Every scrolling page ends with a clear spacer so the last
-// card can scroll above the floating tab bar. In portrait
-// the existing spacers already clear it, so portrait keeps
-// its exact values. In landscape (compact vertical size
-// class) the viewport is short, the pill covers a much
-// bigger share of it, and the home-indicator safe area
-// stacks underneath the pill — so landscape needs a taller
-// spacer: ~50pt pill + ~21pt home indicator + breathing
-// room, taller still at Large Text, where the bar itself
-// grows with the scaled labels. One helper so every page
-// agrees on the number; each call site passes its own
-// portrait value, so portrait never changes.
+// MARK: - Landscape tab-bar clearance
 
 enum WTTabBarClearance {
     static func height(verticalSizeClass: UserInterfaceSizeClass?, dynamicTypeSize: DynamicTypeSize, portrait portraitHeight: CGFloat) -> CGFloat {
@@ -133,22 +120,7 @@ enum WTTabBarClearance {
 struct WTGlassPage<Content: View>: View {
     @EnvironmentObject private var lang: WTLangStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Scroll-driven scale (v8.0 fix round 4, item 2): when
-    /// true, the page content shrinks subtly as the user
-    /// scrolls down and grows back as they scroll up
-    /// (WTScrollScaleEffect in WTMotion.swift). Sandbox
-    /// only — every other page keeps the default (false)
-    /// and is untouched. Declared BEFORE `content` on
-    /// purpose: the memberwise init lists properties in
-    /// declaration order, and `content` must stay last so
-    /// trailing-closure calls (`WTGlassPage { ... }`)
-    /// keep compiling.
     var scrollScaleEffect: Bool = false
-    /// Edge mascots REMOVED (fix round 10, item 3): the
-    /// round-9 top/bottom eight-friend strips on every menu
-    /// page are gone — the user said they are ugly at the
-    /// edges of the boxes. No edgeMascots parameter anymore;
-    /// pages render their cards only.
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ViewBuilder let content: () -> Content
@@ -261,11 +233,6 @@ struct WTPageHeader: View {
     var kicker: String
     var title: String
     var subtitle: String
-    /// One mascot friend peeking from the header's trailing
-    /// side. Nil keeps the header text-only. Fix round 9,
-    /// item 8: the header's LEADING side shows the next
-    /// friend in the rotation too (see leadingFriend), so
-    /// the menu has mascots at both edges of its top.
     var friend: MascotFriendKind? = nil
 
     /// Mascot master switch (fix round 10, Task F): the header
@@ -310,12 +277,6 @@ struct WTPageHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Item 19: the header is the page hero — it drops in
-        // with the menu-switch gravity motion (fix round 9,
-        // item 7: offset −28, opacity, blur 10 → 0, gravity
-        // scale 0.96 → 1.0, `.introLiquid` spring) on every
-        // appearance: tab switch, push, pop, cover dismiss.
-        // Top only — never the whole page, never the scroll.
         .wtMenuTopDropIn()
     }
 }

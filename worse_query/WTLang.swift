@@ -1,45 +1,7 @@
 import SwiftUI
 import Combine
 
-// MARK: - Language system (v7.0, 20 languages + System)
-//
-// Twenty languages, in the user's order: English (US, the
-// default and main language), Indonesian, Vietnamese,
-// Russian, Chinese (Simplified), Arabic, Brazilian
-// Portuguese, Spanish, French, Basque ("Eu" — see note
-// below), Malaysian, Brunei Malay, Singapore English,
-// Persian (Iran), Romanian, Urdu (Pakistan), Chinese
-// Traditional (Hong Kong), Papua New Guinea English,
-// Nigeria English, Korean (North Korea).
-// Plus a "System" choice, first in the picker: the app
-// follows the iOS system language (Locale.preferredLanguages)
-// and falls back to English when the system language has
-// no table (see WTSystemLanguage.swift).
-// The choice lives in UserDefaults under "wt.language"
-// ("system" / "en-US" / "id" / "vi" / "ru" / "zh-Hans" /
-// "ar" / "pt-BR" / "es" / "fr" / "eu" / "ms" / "ms-BN" /
-// "en-SG" / "fa" / "ro" / "ur" / "zh-HK" / "en-PG" /
-// "en-NG" / "ko-KP").
-//
-// NOTE — "Eu" is Basque (ISO 639-1 "eu", Euskara). That is
-// the only standard meaning of "eu"; confirmed by the user
-// 2026-12-10 as a European language. The 10 new language
-// codes are likewise assumptions (see
-// thermal-di-build/BUILD-NOTES-B.md).
-//
-// The English source string IS the lookup key: a missing
-// translation falls back to English, so a string that was
-// never translated still shows correctly. Views observe
-// WTLangStore through the environment and call wtLang.tr(_:)
-// for every user-facing string; when the language changes
-// the whole app re-renders with no restart.
-//
-// EXCEPTION: the CacheExtra section is never looked up here
-// — its editor, key names/values, "CacheExtra" labels and
-// Reset Extra stay in English by design (see CacheExtraView).
-// Proper nouns (WorkTweaks, Sandbox, MobileGestalt, bundle
-// IDs, file paths, Log prefixes like [Battery]) are also
-// never translated.
+// MARK: - Language system
 
 enum WTLanguage: String, CaseIterable, Identifiable {
     // First in the picker (allCases order): follow the iOS

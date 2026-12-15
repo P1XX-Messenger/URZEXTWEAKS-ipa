@@ -2,26 +2,6 @@ import SwiftUI
 import UIKit
 
 // MARK: - Simple UI (v1 layout) for the Tweaks tab
-//
-// RESTORED in fix round 9, item 9, verbatim from git
-// history (the file was deleted in fix round 3, commit
-// ca10c04 "Old UI removed"; this is that file as of its
-// parent commit). It is the v1.0 list layout, now the
-// "Simple UI" option.
-//
-// The Tweaks tab has three layouts, chosen in the Sandbox tab
-// ("Tweaks UI" picker under Start Tweaks Feature,
-// wt.tweaksUIVersion): New UI is the current v8.0 library
-// layout, Aesthetic UI is the v7.0 two-column layout, and
-// Simple UI is this v1 layout — a plain native List with
-// the original section order (Status, Actions, Device Artwork,
-// Software / Hardware / Eligibility / iPadOS / Internal,
-// Write Method). Only the layout differs: every toggle, picker
-// and action reads the same GestaltManager state and runs the
-// same apply/revert/respring code as the other UIs, and the
-// post-v1 Lock Screen Footnote gets its own small section so
-// it stays reachable in the Simple UI too. Nothing else in
-// the app changes with this setting.
 
 struct OldTweaksView: View {
     let console: Console
@@ -62,11 +42,6 @@ struct OldTweaksView: View {
 
     var body: some View {
         List {
-            // Fix round 10, item 5: the same top-only gravity
-            // drop-in the New UI's header has (offset/opacity/
-            // blur/scale, top-anchored, replays on appearance).
-            // The top section only — the rest of the list and
-            // the scroll are untouched.
             statusSection.wtMenuTopDropIn()
 
             if manager.isEmpty || !manager.isValid {

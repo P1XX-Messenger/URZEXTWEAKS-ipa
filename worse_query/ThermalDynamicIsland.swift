@@ -267,31 +267,6 @@ struct PartialRestoreTarget {
 
 // MARK: - Minimal one-file backup builder
 
-/// Builds the minimal backup dir the partial-restore
-/// transport expects:
-///   <root>/<UDID>-edited/
-///     Info.plist, Manifest.plist, Manifest.db,
-///     Status.plist, <xx>/<fileID> (the plist blob)
-///
-/// Manifest.db is created FROM SCRATCH with sqlite3 —
-/// there is no existing backup to derive template values
-/// from, so the row uses the values verified against the
-/// fixture backup (~/workspace/fullbackup-fixture/):
-///   Files table: fileID TEXT PRIMARY KEY, domain TEXT,
-///   relativePath TEXT, flags INTEGER, file BLOB.
-///   File row (flags 1): Mode 33188 (0o100644),
-///   ProtectionClass 4, int-epoch Birth / LastModified /
-///   LastStatusChange, MBFile archive via
-///   FullBackupManifestWriter.archiveMBFile (same writer
-///   Add File uses — the device-shaped flat form).
-///   Directory rows (flags 2) for the domain root and
-///   every parent component: Mode 0o40755, Size 0 — iOS
-///   validates that parent directory entries exist, so a
-///   lone file row is not enough.
-/// No Manifest.mbdx is written: the fixture has none and
-/// the Rust restore path never reads one; whether the
-/// device wants one on restore is an open device-test
-/// question (see BUILD-NOTES-A.md).
 enum MinimalBackupBuilder {
 
     enum BuildError: Error {

@@ -44,24 +44,6 @@ struct RootView: View {
             if !welcomeSeen {
                 IntroView { welcomeSeen = true }
             } else if SupportInfo.isSupported {
-                // 2. Supported build → the app itself. The
-                // Welcome NEVER appears here: it is once-only
-                // behind wt.welcomeV2Seen above (fix round 9,
-                // item 5 — the round-5 WelcomeIntroReplayView
-                // overlay that reproduced the Welcome page on
-                // every launch is deleted; the user reported
-                // it kept appearing and it must show exactly
-                // once, at first install). No replay, no
-                // overlay: the tab view IS the screen on later
-                // launches, and the only motion left is the
-                // main content's own entrance (the per-tab
-                // hero drop-in, fix round 9 item 7) — no
-                // Welcome page, no Get Started button, ever.
-                // The overlay's removal is also the fix round
-                // 9, item 6 handover fix: the tab view no
-                // longer loads underneath a fading Welcome
-                // overlay, so the menus can never show through
-                // behind or before the intro again.
                 tabView
             } else {
                 // 3. Unsupported build → no tab UI, ever.
@@ -150,10 +132,6 @@ struct RootView: View {
         .animation(.introLiquid, value: selectedTab)
         .onAppear {
             console.start()
-            // Fix round 8: install the Rust library's global log
-            // subscriber so al_device_udid / restore steps reach the
-            // app Log (before this, wtb_log_init was never called and
-            // every Rust log line was silently discarded).
             WTRustLog.install()
             gestalt.load()
             // Automatic update detection (fix round 10, Task H):

@@ -97,12 +97,6 @@ struct CacheExtraView: View {
                     Divider()
                         .padding(.leading, 14)
 
-                    // Tweaky and his friends in their own row
-                    // below the button (fix round 6, item 3):
-                    // the old corner overlay sat the friends
-                    // ON the plus icon and the row text. A
-                    // row in reserved space never overlaps
-                    // anything.
                     WTCardMascotRow(variant: 4)
                 }
 

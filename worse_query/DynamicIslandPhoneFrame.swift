@@ -1,54 +1,6 @@
 import SwiftUI
 
-// MARK: - Dynamic Island phone frame (fix round 3, item 25)
-//
-// Every phone-frame image in the partial-restore menus
-// must show a Dynamic Island — never a notch, never a
-// bare screenshot. The menus covered:
-//   * Disable Thermal + Enable Thermal + Disable Dynamic
-//     Island — via ThermalDIWarningCard (shared card, so
-//     Disable Thermal is covered by the same fix).
-//   * Show / Disable Supervision Mode — their own cards.
-//   * iOS 18 Icon Pack — IconPackWarningCard + the
-//     Before/After slots.
-//   * Disable OTA — the menu + its Before/After assets are
-//     built by another builder in this round (items 22/24)
-//     and do NOT exist in this base; see
-//     ScreenPhotoInDynamicIslandFrame below for the exact
-//     one-line application.
-//
-// How it works, without redrawing or inventing a phone:
-//   * The frame is the bezel the app already draws for the
-//     icon-pack slots (IconPackPhoneSlot): a rounded
-//     rectangle — BLACK in both modes, everywhere (fix
-//     round 6, item 2 made the restore screen black in
-//     light mode too; fix round 8, item 5 extends the rule
-//     to every phone frame in the app: no white/light
-//     phone frame remains in any menu). The bezel is a
-//     plain `.black` fill — no appearance branch, no
-//     `blackBezel` parameter anymore.
-//   * The Dynamic Island is a plain black capsule laid
-//     over the top centre of the screen — the same shape a
-//     real Dynamic Island is, in the same place and
-//     proportions (width 32% of the frame, height 30% of
-//     its own width, top ~11 pt below the screen top on a
-//     393 pt-wide phone). It is black on every screen,
-//     like the real island.
-//   * The screen content is never stretched: screenshots
-//     are shown scaledToFill and clipped to the screen
-//     rect (their own aspect is within ~2% of the frame's,
-//     so the fill trims blank edge, never content).
-//   * The RestoreMode photo is a NOTCH iPhone, so the
-//     photo itself is never shown: only its white screen
-//     (Apple logo + progress bar) is cropped out of it at
-//     runtime, below the notch, and put inside this frame.
-//     The asset file is untouched, no new asset is added.
-//
-// Sizing is deliberately neutral: the frame keeps the
-// screen's own aspect (1170:2532) with scaledToFit and
-// sets NO fixed width, so the item-23 shrink (a frame /
-// maxWidth at the call site) applies on top of it
-// unchanged.
+// MARK: - Dynamic Island phone frame
 
 // MARK: - The island pill
 
@@ -76,15 +28,6 @@ struct DynamicIslandPill: View {
 
 // MARK: - The generic frame
 
-/// A bare screen image inside a Dynamic Island phone
-/// frame. `image` is the screen content only (a
-/// screenshot, or the cropped RestoreMode screen) —
-/// never a photo of a phone.
-///
-/// The bezel is BLACK in both modes (fix round 8, item 5
-/// — all phone frames black, light and dark). When `image`
-/// is nil (asset absent) the frame renders empty — never
-/// a faked or invented image.
 struct DynamicIslandPhoneFrame: View {
     let image: UIImage?
 

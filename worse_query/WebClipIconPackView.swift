@@ -104,10 +104,6 @@ struct IconPackWarningCard: View {
                     Text(wtLang.tr("ON IOS 27 YOUR IPHONE WILL ENTER A GREY LOCK SCREEN. SWIPE UP, ENTER YOUR PASSCODE, AND YOUR IPHONE WILL ENTER RESTORE MODE AS SHOWN IN THE PICTURE."))
                         .font(.subheadline.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
-                    // Fix round 7, item 4: NO restore-mode
-                    // photo in this menu — it shows only
-                    // the Before/After photos above. The
-                    // warnings above stay.
                 } else {
                     Divider()
                     Text(wtLang.tr("No photo or video backup is needed for this feature."))

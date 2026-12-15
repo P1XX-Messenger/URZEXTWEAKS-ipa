@@ -4,57 +4,6 @@ import SQLite3
 import Darwin
 
 // MARK: - Battery & thermal (read-only)
-//
-// Reads the system powerlog database and shows battery health,
-// cycle count, temperature and thermal history. READ-ONLY by
-// design: the database is never opened in place.
-//
-// ROOT CAUSE (fixed 2026-12-10, fix round 4 item 20): every
-// candidate path in the old chain was dead on EVERY iOS
-// version, not just 27.0.1 — the "Apple moved it in 27" story
-// was a misdiagnosis of the -255:
-//   (1) The SystemGroup candidate spelled the directory
-//       `systemgroup.com.apple.powerlog` — that is the group
-//       IDENTIFIER, not the on-disk directory name. On disk the
-//       powerlog lives in a UUID-named SystemGroup directory:
-//       /private/var/containers/Shared/SystemGroup/<UUID>/
-//       Library/BatteryLife/CurrentPowerlog.PLSQL (forensic
-//       sources agree on the <UUID> form for iOS 14+; some
-//       SystemGroup dirs ARE identifier-named —
-//       mobilegestaltcache, configurationprofiles — but
-//       powerlog is not one of them). So the lstat pre-check in
-//       worse_query.m returned ENOENT (-255) on every version.
-//   (2) The /var/mobile/Library/BatteryLife fallbacks are the
-//       iOS 9-era location: the database moved to the SystemGroup
-//       in iOS 14, and /var/mobile/Library is not a container,
-//       so a grant there could never be issued anyway (-5/-6).
-//
-// FIX: the directory is DISCOVERED at load time instead of
-// guessed. The SystemGroup parent is enumerated — first with a
-// parentdir grant (the same consumeExtension + contentsOfDirectory
-// the Sandbox Escape page's "Get Paths (parentdir)" uses, which
-// the fork says works on "AppGroup and System on 27.x"), falling
-// back to the fork's pathleak scan of the parent when the grant
-// is refused — and the child whose Library/BatteryLife holds
-// CurrentPowerlog.PLSQL (or the legacy PowerLog.PLSQL) wins.
-// The discovered directory is then granted and cloned exactly
-// like the old candidates; the static chain is kept only as a
-// fallback in case some iOS does use the identifier as a
-// directory name.
-//
-// Access follows the app's fork pattern: a sandbox extension is
-// consumed on the BatteryLife DIRECTORY through the same
-// consumeExtension wrapper every other feature uses, the DB and
-// its -wal / -shm sidecars are cloned into our own temp dir
-// with clonefile(), and the grant is released before the clone
-// is opened. The clone is opened SQLITE_OPEN_READONLY; if the
-// probe fails, -shm is deleted and the clone is retried
-// READWRITE so WAL replay happens on the private clone only,
-// never on the original. Fallback is a plain copyItem.
-//
-// Fail-safe, like the rest of the app: a refused grant or an
-// unreadable database produces an honest blocked state with
-// the real result code, and nothing is written anywhere.
 
 struct BatterySample: Identifiable {
     let id = UUID()

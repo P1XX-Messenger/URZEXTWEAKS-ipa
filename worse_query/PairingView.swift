@@ -148,10 +148,6 @@ struct PairingView: View {
     var body: some View {
         WTGlassPage {
             introCard
-                // Fix round 9, item 7: the top part drops in
-                // with the menu-switch gravity motion (see
-                // WTMotion.swift) — the top only, never the
-                // whole page, never the scroll.
                 .wtMenuTopDropIn()
             pairingCard
             if let statusMessage {

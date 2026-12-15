@@ -55,12 +55,6 @@ struct AppDataEntry: Identifiable {
 final class AppDataManager: ObservableObject {
     static let rootPath = "/var/mobile/Containers/Data/Application"
 
-    /// How the container list is built (fix round 10, Task G).
-    /// Normal = the fork's pathleak scan (iOS 26.0–27.3 beta 1,
-    /// needs the escape). Airlift = one container per bundle ID
-    /// over the pairing + VPN tunnel (iOS 17/18/26/27, 27 capped
-    /// at 27.2 beta 2) — the FFI has no list-all-containers
-    /// primitive, so Airlift can only resolve, never enumerate.
     enum ScanMethod: String, CaseIterable {
         case normal, airlift
     }
@@ -194,16 +188,6 @@ final class AppDataManager: ObservableObject {
 
     // MARK: - Scan via Airlift
 
-    /// Resolve one container over the Airlift tunnel by bundle
-    /// ID and merge it into the list (fix round 10, Task G).
-    /// The FFI has no list-all-containers primitive, so the
-    /// Airlift scan is one resolve per bundle ID — from the
-    /// text field or from Deploy History. Works wherever
-    /// airliftDeployGate is available (17/18/26/27, 27 capped
-    /// at 27.2 beta 2) and needs the pairing file + VPN tunnel.
-    /// Browsing a resolved container still needs the local
-    /// grant, so on 17/18 it lists but cannot be opened — the
-    /// browser shows that failure honestly instead of guessing.
     func resolveContainerViaAirlift(bundleID: String) {
         let id = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !id.isEmpty else { return }

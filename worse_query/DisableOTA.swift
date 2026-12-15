@@ -3,46 +3,6 @@ import SwiftUI
 import Combine
 
 // MARK: - Disable OTA — partial-restore menu
-//
-// Mechanism (100% port from the reference engine — user order
-// 2026-12-11; the reference engine's OTA is its Daemons-page
-// group, NOT a MobileAsset redirect):
-//   Daemon group "OTA" ("Disable OTA Update Services"):
-//       labels: com.apple.mobile.softwareupdated,
-//               com.apple.OTATaskingAgent,
-//               com.apple.softwareupdateservicesd,
-//               com.apple.mobile.NRDUpdated
-//   Written into DatabaseDomain /
-//   com.apple.xpc.launchd/disabled.plist as the whole daemon
-//   dict (every allowed key false, the four OTA labels true),
-//   owner 0/0. Disabling those daemons means the update
-//   services never run, so no iOS update is ever offered.
-//
-//   REPLACED 2026-12-11: the 7-key MobileAsset block
-//   (redirecting the update check to the tvOS 16 developer
-//   seed) came from desktop Nugget (leminlimez, v5.2.0,
-//   DisableOTAFile) and does NOT exist in the reference
-//   engine. The user's order is a 100% port from the
-//   reference engine, so the daemon group is what ships now.
-//   If the 7-key block is wanted back, that is a deliberate
-//   re-add, not a port fix.
-//
-// Scope (user orders, same terms as the other normal features):
-//   * NO HIGH RISK label, NO 1x free limit, NO
-//     premium-only — built as a normal feature.
-//   * GATED only by the photo/video backup on iOS 27 (the
-//     manual local backup — the partial restore itself
-//     touches no media). There is no per-feature original-
-//     state backup any more: the engine builds from empty,
-//     and a later revert writes the daemon dict with the OTA
-//     labels off (no Enable OTA menu ships yet).
-//   * The iOS 27 all-caps warnings ARE shown: the risk
-//     is a property of partial restore on iOS 27, not of
-//     the tweak. The restore-mode photo is NOT shown in
-//     this menu (fix round 7, item 3): it was the old bare
-//     notch photo, and this menu shows only the
-//     Before/After photos.
-//     The HIGH RISK badge is NOT shown (not specified).
 
 // MARK: - Disable OTA menu
 
@@ -100,11 +60,6 @@ struct DisableOTAView: View {
                         Text(wtLang.tr("ON IOS 27 YOUR IPHONE WILL ENTER A GREY LOCK SCREEN. SWIPE UP, ENTER YOUR PASSCODE, AND YOUR IPHONE WILL ENTER RESTORE MODE AS SHOWN IN THE PICTURE."))
                             .font(.subheadline.weight(.bold))
                             .fixedSize(horizontal: false, vertical: true)
-                        // Fix round 7, item 3: NO restore-mode
-                        // photo in this menu — it showed the
-                        // old bare notch photo, and this menu
-                        // shows only the Before/After photos
-                        // below. The warnings above stay.
                     } else {
                         Divider()
                         Text(wtLang.tr("On iOS 17, iOS 18 and iOS 26 you do not need to back up your photos and videos."))
@@ -122,14 +77,6 @@ struct DisableOTAView: View {
             }
             .wtMenuTopDropIn()
 
-            // Fix round 3 integration: Before/After
-            // (builder F) — below the description, above
-            // the lock / action rows. The Before photo
-            // already shows a real Dynamic Island pill,
-            // so its slot opts out of the drawn pill;
-            // the After asset is a bare screenshot, so
-            // its slot keeps the drawn pill (see
-            // DisableOTABeforeAfterView.swift).
             DisableOTABeforeAfterView()
 
             if WSFeatureLock.requiresPhotoBackup {

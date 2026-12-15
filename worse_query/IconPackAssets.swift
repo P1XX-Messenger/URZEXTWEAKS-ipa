@@ -1,45 +1,6 @@
 import Foundation
 
 // MARK: - iOS 18 icon pack: the one icon catalog
-//
-// THE ONLY place that maps a bundle ID to its bundled
-// iOS 18 icon. Every other file in the feature (engine,
-// menu) reads from here — no other file hard-codes an
-// imageset name or a bundle ID list. If an imageset is
-// renamed, change it here and nowhere else.
-//
-// Source: the Beta release of catwithabaloon/iOS-18-icon-pack
-// (IOS.18.Icons.Light.zip) — 35 PNGs named by bundle ID,
-// 1024x1024 each, staged as Xcode imagesets in
-// Assets.xcassets (see BUILD-NOTES-ICONPACK.md §3 for the
-// naming scheme: "IconPack" + bundle ID with dots removed
-// and each segment's first letter capitalised, e.g.
-// com.apple.mobilephone -> IconPackComAppleMobilephone).
-// com.apple.camera.png was 1024x1021 in the pack and was
-// padded to 1024x1024 (never stretched) — see
-// BUILD-NOTES-ICONPACK.md §2.
-//
-// Display names are the apps' English Home Screen labels.
-// They are used for two things:
-//   1. The .webclip folder name
-//      "Cowabunga_<bundleID>,<displayName>.webclip"
-//      (Cowabunga Lite, ThemingManager.swift:131) — the
-//      display name there is the app's CURRENT Home
-//      Screen name. WorkTweaks cannot read the device's
-//      localized Home Screen names (Cowabunga reads them
-//      via sbservices icon state; this app has no such
-//      enumeration), so the English label is used. The
-//      WebClip still targets the app by bundle ID
-//      (ApplicationBundleIdentifier in Info.plist), so
-//      the icon applies regardless of the name part.
-//   2. The Title key in Info.plist (the label shown under
-//      the icon) — same English label, or "" when "Hide
-//      Display Names" is on.
-// The 8 non-bundle-ID files from the Beta pack (Apple TV,
-// FaceTime, Files, Health, Home, Settings, Tips,
-// Translate) are NOT in this catalog: they have no
-// bundle-ID mapping, so no per-app WebClip can be built
-// for them without guessing. See BUILD-NOTES-ICONPACK.md §4.
 
 /// One themed app: its bundle ID, its English Home Screen
 /// label, and the asset-catalog imageset holding its icon.

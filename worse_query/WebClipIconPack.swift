@@ -191,32 +191,6 @@ enum WebClipIconPack {
 
 // MARK: - Multi-file minimal backup builder
 
-/// Builds the minimal backup dir the Rust restore expects,
-/// for a user-selected SUBSET of the 35 apps (not
-/// all-or-nothing):
-///   <root>/<UDID>-edited/
-///     Info.plist, Manifest.plist, Manifest.db,
-///     Status.plist, <xx>/<fileID> (one blob per file)
-///
-/// Same shape as round-1 MinimalBackupBuilder (same root
-/// dir, same Info/Manifest/Status field sets, same
-/// MBFile writer, same two-character blob subfolders),
-/// generalised from one file to 2 files per WebClip x N
-/// WebClips. Per .webclip folder:
-///   directory row (flags 2) for the folder itself,
-///   file row (flags 1) for Info.plist,
-///   file row (flags 1) for icon.png.
-/// Plus directory rows (flags 2) for the domain root (""),
-/// "Library" and "Library/WebClips" — iOS validates that
-/// parent directory entries exist.
-///
-/// Row template (fixture-verified HomeDomain rows —
-/// ~/workspace/fullbackup-fixture/: UserID 501, GroupID
-/// "mobile" (string), Mode 33188 / ProtectionClass 4 for
-/// files, Mode 0o40755 / Size 0 for directories).
-/// No Manifest.mbdx is written: the fixture has none and
-/// the Rust restore path never reads one (same open
-/// device-test question as round-1, BUILD-NOTES-A.md §4.6).
 enum WebClipBackupBuilder {
 
     enum BuildError: Error {

@@ -3,63 +3,6 @@ import Combine
 import Darwin
 
 // MARK: - Cache Data Cleaner (manager)
-//
-// Deletes the cache an app leaves inside its data container,
-// in exactly the two places that are safe to empty:
-//
-//  - Library/Caches  (downloaded images, network responses,
-//    temporary databases, processed files)
-//  - tmp             (temporary files the system is supposed
-//    to clear by itself, but often doesn't)
-//
-// Nothing else is ever touched: the folders themselves stay in
-// place, and Documents and the rest of Library are never
-// deleted — emptying those would break the app.
-//
-// ROOT CAUSE (fixed 2026-12-10, fix round 4 item 20): the old
-// clean deleted each top-level entry with a single removeItem
-// (unlink) and counted the whole entry failed when that threw.
-// Unlinking a FOREIGN file — one another app created — under a
-// container grant is the one file operation this app has never
-// proven on device: every working writer in the app (Gestalt
-// mg_write, App Data's saveText/saveHexData, Deploy's
-// writeDataInPlace, AdCacheBlocker's single-file lock) writes
-// IN PLACE (open + truncate + write through a FileHandle) and
-// never unlinks a foreign file. The only removeItem calls that
-// run under a grant anywhere in the app delete files the app
-// itself installed (PosterBoard's wallpaper delete, Deploy
-// Restore removing a file the deploy created). App Data has no
-// delete operation at all. So a cache entry whose unlink is
-// refused stayed put with all its bytes, and the cleaner
-// reported "0 freed" with no usable diagnosis.
-//
-// FIX: clearing now uses the proven primitive first. Every
-// regular file is TRUNCATED to zero bytes in place (open +
-// ftruncate through a FileHandle — the same call App Data and
-// Deploy make under their grants), which frees its blocks
-// whether or not unlink is allowed; only then is removeItem
-// attempted, best-effort, to take the husk away. Directories
-// are walked bottom-up so one refusing child cannot block the
-// rest of the folder. Symlinks are never followed — the link
-// itself is removed, never its target. A top-level entry counts
-// as removed when it is gone, emptied when its bytes are freed
-// but a 0-byte husk or an empty directory remains, and failed
-// only when bytes actually remain. Freed bytes are still
-// measured before vs. after, so the number never overstates.
-// Every failure is logged with its real error code so the next
-// device test can name the cause instead of guessing.
-//
-// Access uses the same proven machinery as App Data: the
-// container list is the shared App Data scan (pathleak), and
-// each measure / clean operation runs under ONE short
-// consumeExtension grant on the container directory
-// (grant → work → release), the fork's own pattern. Sizes are
-// measured by walking the folder; cleaning removes the
-// folder's top-level contents one by one and counts what
-// could not be removed instead of hiding it.
-//
-// Every step logs with a [CacheCleaner] prefix so a device
-// test explains itself in the Log tab.
 
 /// The two cache locations inside a container, in display
 /// order. The relative paths are fixed — they are the whole

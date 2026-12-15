@@ -1,30 +1,6 @@
 import SwiftUI
 
 // MARK: - Adnan.120hz Repository
-//
-// A built-in catalog of Deploy packages, installable in-app
-// through the existing Deploy engine or saved to Files.
-//
-// The 25 zips live in the app bundle as resources. Display
-// data is read from each zip's own manifest.json at runtime
-// (via DeployManager.loadPackage) — the manifest is the
-// source of truth; nothing about the packages is hardcoded
-// here except the bundled file names. Package names and
-// descriptions come from the manifests (English) and stay
-// untranslated, like CacheExtra stays English.
-//
-// Install registers the package into the Deploy store
-// ("My Packages") and takes the user to App Data, where
-// App Data's ••• menu → Deploy Package lists it for
-// applying through the normal Deploy Method picker
-// (Normal or Airlift). Install itself applies nothing.
-// The preview below still offers the direct in-place
-// Deploy flow whole: manifest, files, target resolution,
-// Apply and result — same as importing this zip in Deploy.
-// Save to Files shares the bundled zip through UIKit
-// directly (DeploySharePresenter) — a SwiftUI `.sheet`
-// wrapping a UIActivityViewController never appears on
-// device (LogView, fix round 5).
 
 // MARK: - Store
 

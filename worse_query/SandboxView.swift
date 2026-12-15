@@ -38,12 +38,6 @@ struct SandboxView: View {
     /// stays locked until this is turned on. Shared with the
     /// Tweaks tab gate via the same AppStorage key.
     @AppStorage("wt.tweaksFeatureEnabled") private var tweaksEnabled = false
-    /// Tweaks UI choice (fix round 9, item 9 — the UI menu is
-    /// back): "new" = New UI (v8.0 library layout, default),
-    /// "aesthetic" = Aesthetic UI (v7.0 two-column layout),
-    /// "simple" = Simple UI (v1.0 list layout). Same key the
-    /// Tweaks tab reads, so the choice survives relaunch.
-    /// Legacy "old" reads as Simple in the Tweaks tab.
     @AppStorage("wt.tweaksUIVersion") private var tweaksUIVersion = "new"
     /// UI sounds on/off (v5.1): soft tap on menus and
     /// features, soft swipe on tab switches. On by default.
@@ -78,20 +72,6 @@ struct SandboxView: View {
         return lang.tr("Unsupported")
     }
 
-    /// Sandbox-local header: mirrors WTPageHeader exactly
-    /// (same layout and fonts: 13pt semibold kicker with
-    /// 1.5 tracking in the accent color, 34pt bold title,
-    /// 15pt secondary subtitle). The header mascots are
-    /// GONE (fix round 10, item 3 — the user said they are
-    /// ugly here). The ONLY difference: the title row is an
-    /// HStack with the pill-shaped button sitting tight
-    /// beside the big title (v8.0 fix round 2: no wide gap
-    /// between title and pill). The pill shows the active
-    /// tier ("Plus" / "Pro", with a checkmark seal) when
-    /// subscribed, otherwise "Get Subscriptions", and opens
-    /// the same subscriptions sheet. Sandbox-only — nothing
-    /// in SharedUI.swift changes, so no other tab's header
-    /// is affected.
     private var sandboxHeader: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -102,12 +82,6 @@ struct SandboxView: View {
                 HStack(spacing: 8) {
                     Text("Sandbox")
                         .font(.system(size: 34, weight: .bold))
-                        // Fix round 10, item 3: one line, always —
-                        // the pill beside it used to squeeze the
-                        // title until it wrapped as "Sandbo" /
-                        // "X". Shrinks slightly instead of
-                        // wrapping (same pattern as the identity
-                        // card's name row).
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     // Fork: premium gating removed — no subscription pill.
@@ -125,28 +99,7 @@ struct SandboxView: View {
 
     var body: some View {
         NavigationStack {
-            // Fix round 4, item 2: the Sandbox menu's content
-            // shrinks subtly while scrolling down and grows
-            // back while scrolling up (scroll-driven scale,
-            // WTScrollScaleEffect). Motion only — no layout,
-            // content, or wording change.
             WTGlassPage(scrollScaleEffect: true) {
-                // Header block (v8.0 fix): kicker + big title +
-                // subtitle, replacing the large navigation title.
-                // The subtitle reuses the support line, so the
-                // header adds no new translation keys.
-                // Sandbox-local header (subscription pill):
-                // mirrors WTPageHeader exactly — kicker + big
-                // title + subtitle, .rocket friend at
-                // top-trailing when mascots are on — except
-                // the title row carries the tier / Get
-                // Subscriptions pill on the same line as the
-                // title. Sandbox-only; WTPageHeader in
-                // SharedUI.swift is untouched.
-                // Item 19: same top drop-in as WTPageHeader
-                // (fix round 9, item 7: the menu-switch
-                // gravity motion — top only, never the whole
-                // page, never the scroll).
                 sandboxHeader.wtMenuTopDropIn()
 
                 // Front door identity: app icon, name, and this
@@ -169,30 +122,6 @@ struct SandboxView: View {
                                 .frame(width: 64, height: 64)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
-                                // One Text with mixed fonts, so
-                                // the version sits exactly on the
-                                // "WorkTweaks" baseline (an HStack
-                                // lets the smaller text float).
-                                // (v8.0 fix round 4, item 1): the
-                                // version label is a small caption
-                                // again — round 3 item 28 made it
-                                // 34pt like the big "Sandbox" title
-                                // and it dominated the card, so it
-                                // is reverted to the original
-                                // caption size.
-                                // lineLimit(1) + minimumScaleFactor
-                                // keep the row on one line (shrinking
-                                // slightly at large Dynamic Type)
-                                // instead of wrapping or truncating.
-                                // The lineLimit / minimumScaleFactor
-                                // go OUTSIDE the parens: they are
-                                // View-level modifiers (Text has no
-                                // minimumScaleFactor of its own), so
-                                // chaining them inside the Text + Text
-                                // concatenation breaks it — the `+`
-                                // needs both sides to be Text.
-                                // Inside the parens it is one Text
-                                // with mixed fonts, exactly as before.
                                 (Text("WorkTweaks")
                                     .font(.title3.weight(.semibold))
                                 + Text(" v\(appVersion)")
@@ -221,11 +150,6 @@ struct SandboxView: View {
                                 }
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                // Update notice (fix round 10,
-                                // Task H): shown only when a newer
-                                // release exists on GitHub. Tapping
-                                // opens the release page in Safari;
-                                // nothing is downloaded or installed.
                                 if updateChecker.updateAvailable, let latest = updateChecker.latestVersion {
                                     Button {
                                         SoundEffects.playTap()
@@ -251,11 +175,6 @@ struct SandboxView: View {
                         Divider()
                             .padding(.leading, 14)
 
-                        // Compact device details, from the same data
-                        // the support gate already computes. Rows
-                        // only (v8.0 fix round 2): the front-photo
-                        // preview is gone — it showed the wrong
-                        // phone (iPhone 16e) for this device.
                         VStack(alignment: .leading, spacing: 6) {
                             deviceInfoRow(lang.tr("Model"), machineName())
                             deviceInfoRow(lang.tr("iOS Version"), SupportInfo.deviceVersion)
@@ -295,16 +214,6 @@ struct SandboxView: View {
                         Divider()
                             .padding(.leading, 14)
 
-                        // iPhone mascots back in their own row
-                        // below the Language row (restored
-                        // 2026-12-10 — fix round 10 removed them;
-                        // the user asked for the iPhone mascot
-                        // back in the Sandbox menu). The row is
-                        // the Apple logo + iPhone-outline symbols
-                        // only (fix round 6 rule) — never real
-                        // photos — in reserved space, so it never
-                        // overlaps anything. Hidden when mascots
-                        // are off (the toggle below).
                         WTCardMascotRow(variant: 2)
                     }
                 }
@@ -337,12 +246,6 @@ struct SandboxView: View {
                         Divider()
                             .padding(.vertical, 4)
 
-                        // Tweaks UI choice (fix round 9, item 9 —
-                        // the UI menu is back): New UI is the
-                        // current v8.0 library layout, Aesthetic
-                        // UI is the v7.0 two-column layout, Simple
-                        // UI is the v1.0 list layout. Applies to
-                        // the Tweaks tab only.
                         VStack(alignment: .leading, spacing: 6) {
                             Text(lang.tr("Tweaks UI"))
                                 .font(.subheadline.weight(.semibold))
@@ -453,11 +356,6 @@ struct SandboxView: View {
                             DisableThermalView()
                         }
                         Divider().padding(.leading, 14)
-                        // Fix round 6, addition: Enable Thermal
-                        // gets the HIGH RISK badge too, after
-                        // the name like every other v8.0 Feature
-                        // row (round 4, item 3) — until now it
-                        // was the one row without a badge.
                         highRiskUtilityRow(lang.tr("Enable Thermal"), systemImage: "arrow.uturn.backward") {
                             EnableThermalView()
                         }
@@ -475,14 +373,6 @@ struct SandboxView: View {
                                 IconPackView()
                             }
                         } else {
-                            // Locked 100% (v8.0 fix round 2): the
-                            // row must NOT open at all for
-                            // non-subscribers — no NavigationLink,
-                            // no in-menu lock card. Same treatment
-                            // as the Disable Full Liquid Glass
-                            // "(PC only)" row above: a static row
-                            // with a lock icon and no chevron.
-                            // Only subscribers reach IconPackView.
                             HStack(spacing: 10) {
                                 RowIcon(systemImage: "square.grid.2x2")
                                 Text(lang.tr("iOS 18 Icon Pack"))
@@ -556,11 +446,6 @@ struct SandboxView: View {
 
                 WTSectionCard(header: lang.tr("Pairing & Airlift"), headerIcon: "airplane") {
                     VStack(alignment: .leading, spacing: 0) {
-                        // Fix round 10, item 1: the built-in VPN
-                        // menu is deleted — it needed a paid
-                        // Apple Developer account. The pairing
-                        // file row stays; the VPN tunnel comes
-                        // from the user's own VPN app.
                         utilityRow(lang.tr("Get Pairing File"), systemImage: "key.fill") {
                             PairingView()
                         }
@@ -627,15 +512,6 @@ struct SandboxView: View {
         }
     }
 
-    /// One Sandbox home utility row: the row's label on the
-    /// left, a chevron on the right, the whole row tappable.
-    /// The icon is RowIcon (v8.0 fix round 4, item 4), not a
-    /// bare Label: RowIcon fixes the icon slot to min 30pt
-    /// at .body size, so this row's label starts at the
-    /// same leading edge as the Disable Full Liquid Glass
-    /// row, the locked iOS 18 Icon Pack row, and the
-    /// high-risk rows — a Label icon is only as wide as
-    /// its glyph, so labels used to start at different x.
     private func utilityRow<Destination: View>(_ title: String, systemImage: String, @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
             destination()
@@ -660,15 +536,6 @@ struct SandboxView: View {
         .simultaneousGesture(TapGesture().onEnded { _ in SoundEffects.playTap() })
     }
 
-    /// Same as utilityRow, but with a red HIGH RISK badge
-    /// AFTER the row label (v8.0 fix round 4, item 2):
-    /// "Name [HIGH RISK]" — the feature name stays in
-    /// front, the badge goes at the back. Used for
-    /// Disable Thermal, Disable Dynamic Island,
-    /// iOS 18 Icon Pack, and Disable OTA (fix round 4,
-    /// item 3). The icon is RowIcon, like every other
-    /// Sandbox row, so the label starts at the same
-    /// leading edge (fix round 4, item 4).
     private func highRiskUtilityRow<Destination: View>(_ title: String, systemImage: String, @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
             destination()

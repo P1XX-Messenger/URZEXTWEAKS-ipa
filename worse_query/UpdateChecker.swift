@@ -1,22 +1,6 @@
 import Foundation
 import Combine
 
-/// Automatic update detection (fix round 10, Task H): once per
-/// app launch, ask the GitHub releases API for the latest
-/// release of the public repo adnan120hz/WorkTweaks and compare
-/// its tag with the running version (CFBundleShortVersionString).
-///
-/// - No auth token: the repo is public, the read is
-///   unauthenticated.
-/// - Detection + info only: nothing is downloaded or installed.
-///   The Sandbox tab's identity card shows a notice with the new
-///   version and a button opening the release page.
-/// - Offline / API failure: silent — no notice, no error popup.
-///   The next launch retries (the once-per-launch guard lives
-///   in memory only).
-/// - The latest release today is v7.0 while the app is 8.0, so
-///   a running 8.0 correctly shows NO update (isNewer compares
-///   semantically: 7.0 is older than 8.0).
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
 

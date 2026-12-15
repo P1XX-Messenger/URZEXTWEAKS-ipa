@@ -117,12 +117,6 @@ final class PosterBoardManager: ObservableObject {
     @Published var resolvePhase = ""
     @Published var containerPath: String?
     @Published var storeVersion: String?
-    /// True when the current container was resolved over the
-    /// Airlift tunnel (fix round 8, no scan) instead of the
-    /// local escape — the store version is then unknown until
-    /// import time, when it is read from the package's
-    /// container layout. Cleared as soon as the version is
-    /// known from a local read.
     @Published var resolvedViaAirlift = false
     @Published var descriptorCount = 0
     @Published var receipts: [PosterBoardReceipt] = []
@@ -210,15 +204,6 @@ final class PosterBoardManager: ObservableObject {
         }
     }
 
-    /// Resolve the PosterBoard container over the Airlift
-    /// tunnel (al_find_app_container) — no container scan, no
-    /// escape, no local store read (fix round 8). The store
-    /// version stays unknown until import time, when it is
-    /// read from the package's container layout (see
-    /// performImportViaAirlift). Honest failure when the
-    /// transport is not ready or the tunnel lookup finds
-    /// nothing; nothing is guessed. The page stays usable
-    /// afterwards either way.
     func resolveViaAirlift() {
         guard !resolveInFlight else { return }
         if case .ready = state, containerPath != nil { return }
@@ -758,23 +743,6 @@ final class PosterBoardManager: ObservableObject {
         }
     }
 
-    /// The Airlift write, Deploy-style (fix round 9): the
-    /// descriptors are grouped by parent directory, each
-    /// group staged FLAT (leaf names only) and written with
-    /// one al_exploit_write_dir call whose target is that
-    /// group's parent dir — after the folders are created
-    /// locally under the held grant and each folder is
-    /// canary-gated. Every written file is size-checked
-    /// afterwards; a descriptor with any failed file is
-    /// removed whole. `version` may be nil (no-scan
-    /// resolution) — it is then read from the package's
-    /// container layout, never guessed.
-    ///
-    /// No backup, no clear: descriptors always land under a
-    /// FRESH UUID, so nothing already in the store is ever
-    /// overwritten — there is nothing to back up and nothing
-    /// to clear. The receipt (imports.json) is the record,
-    /// and delete (local grant) is the removal path.
     private func performImportViaAirlift(url: URL, containerPath: String, version: String?) -> ImportOutcome {
         let fm = FileManager.default
         var outcome = ImportOutcome()

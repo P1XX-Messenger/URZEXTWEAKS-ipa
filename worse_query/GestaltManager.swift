@@ -5,31 +5,7 @@ import Darwin
 import MachO
 import UIKit
 
-// ============================================================================
-// MARK: - Port of mond/helpers/mg.swift (adnan120hz/mond)
-//
-// This file is a faithful port of mond's MobileGestalt engine:
-//   * the tweak catalog is mond's `all_tweaks`, verbatim — same titles,
-//     same keys, same values, same read/write semantics, same minv gates;
-//   * load / apply / revert follow mg_load / mg_apply / mg_revert;
-//   * writes go through mg_write: by default ("Persist after reboot",
-//     UserDefaults `atomic_write` = true, registered in WorkTweaksApp)
-//     the plist is rewritten IN PLACE on the same inode
-//     (open O_RDWR -> ftruncate -> write -> fsync -> verify -> rollback),
-//     because iOS regenerates a replaced MobileGestalt cache file;
-//   * the sandbox grant follows mond's unsbx.swift grant_mg(): the
-//     extension is taken on the gestalt *directory* and held.
-//
-// The only deliberate deviations, all forced by how this app is signed
-// (ESign rewrites the App Group with a team suffix) or by features the
-// user asked for on top of mond:
-//   * the App Group string comes from AppGroupResolver (mond hardcodes
-//     its own group; ours must be discovered from the signed profile);
-//   * Alertinator pop-ups become Log lines / `notice` alerts;
-//   * the Backup tab's snapshot system is layered on top: a pre-apply
-//     snapshot is saved before every Apply, and restores write through
-//     the same mg_write path.
-// ============================================================================
+// Ported from rooootdev/mond (AGPL-3.0).
 
 func doubleSystemVersion() -> Double {
     let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -1079,15 +1055,6 @@ final class GestaltManager: ObservableObject {
 
     // MARK: Load (mond: mg_load)
 
-    /// - Parameter seedOriginalSnapshot: when true (the default),
-    ///   a first successful load also seeds the Backup tab's
-    ///   Original snapshot (original.plist) if none exists yet.
-    ///   The intro gating passes false: its Mobile Gestalt step
-    ///   must be created ONLY by the user's "+" tap (v8.0 fix
-    ///   round 3, item 20), so the intro's load must check the
-    ///   snapshots on disk without writing one. The Original is
-    ///   still seeded afterwards, by the first load that runs
-    ///   with the default (RootView, once the intro completes).
     func load(seedOriginalSnapshot: Bool = true) {
         if hasLoaded {
             reloadFromDisk()

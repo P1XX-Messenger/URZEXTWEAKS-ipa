@@ -58,12 +58,6 @@ import SwiftUI
 // MARK: - Registry
 
 enum SubscriptionPackageStore {
-    /// Bundled zip file names (without extension), in the
-    /// order they are listed. The zips sit next to the
-    /// sources in worse_query/ and ship in the app bundle —
-    /// the same arrangement as RepositoryStore.zipFileNames.
-    /// 28 verified packages since fix round 4 (see the
-    /// header note above for sources and rules).
     static let premiumOnlyZipFileNames: [String] = [
         // CHABA — RoV (Realm of Valor, com.garena.game.kgth),
         // from Seedzzzz01/chaba-3105-repo. The two repo.json

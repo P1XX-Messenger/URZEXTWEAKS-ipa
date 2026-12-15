@@ -32,17 +32,6 @@ struct IntroView: View {
             }
         }
         .animation(.introLiquid, value: phase)
-        // Fix round 9, item 6: the introducing covers the
-        // screen fully and opaquely until it finishes — an
-        // opaque grouped background under the whole intro,
-        // so nothing can ever show through it, including
-        // during the phase change, when the outgoing page
-        // fades out while the incoming one slides in from
-        // the top. (The menus are not mounted yet at all
-        // during the intro — RootView only mounts the tab
-        // view after onComplete — so with this background
-        // there is no path left for menu content to bleed
-        // through the handover.)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         // Item 11 — the intro itself arrives from the top:
         // it starts 24pt above, transparent and blurred

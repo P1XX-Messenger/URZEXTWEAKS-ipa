@@ -159,43 +159,6 @@ enum FullBackupManifestDirectReader {
     }
 
     // MARK: - WAL sidecars
-    //
-    // The device writes Manifest.db in WAL mode: the 100-byte
-    // header declares read/write version 2, and rows the
-    // device wrote land in Manifest.db-wal until a checkpoint
-    // moves them into the main file. When a backup finishes
-    // without a clean close the sidecars survive, and the main
-    // file alone does NOT have all rows — reading it as if it
-    // did would list a backup with files missing. The reader
-    // still never parses WAL: it checkpoints first (open with
-    // sqlite3, PRAGMA wal_checkpoint(PASSIVE) then TRUNCATE,
-    // close), which moves every WAL frame into the main file.
-    // That is a lossless flush — the logical rows are
-    // identical before and after, and it is exactly what any
-    // SQLite open/close does. It mutates the Manifest.db
-    // file bytes (including a pristine backup's, when
-    // validateManifest runs the post-backup check) but never
-    // the logical content; without it the manifest is
-    // unreadable at all. The -wal file is NEVER deleted:
-    // rows that exist only in the WAL would be lost. The
-    // "uncheckpointed WAL" error is kept ONLY for the case
-    // where the checkpoint itself cannot prove the main file
-    // complete (open failed, checkpoint busy or incomplete).
-    // Surviving sidecar files alone are NOT an error: SQLite
-    // deletes them only on the LAST close, so another open
-    // connection leaves them in place even with 0 frames left
-    // (device-proven 2026-12-04) — the PASSIVE row proves
-    // completeness, and that is the ground truth.
-    /// Close a SQLite handle, guaranteeing the connection
-    /// actually closes. sqlite3_close returns SQLITE_BUSY
-    /// — and leaves the connection OPEN, a leak — when a
-    /// statement is still unfinalized; sqlite3_close_v2
-    /// closes regardless (outstanding statements are
-    /// finalized when they finish). The writers finalize
-    /// via defer, so the v2 path is a safety net, not the
-    /// normal path — but a leaked connection is exactly
-    /// what kept the -wal/-shm alive on device (see
-    /// checkpointWALIfNeeded), so never ignore the return.
     static func closeSQLite(_ handle: OpaquePointer) {
         if sqlite3_close(handle) == SQLITE_OK { return }
         print("[FullBackup] sqlite3_close returned SQLITE_BUSY — closing with sqlite3_close_v2")

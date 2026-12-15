@@ -2,27 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - PosterBoard page
-//
-// Import .tendies wallpaper packages into PosterBoard's
-// data store and remove the wallpapers imported here. All
-// work goes through PosterBoardManager (container resolution
-// from the shared App Data scan, one sandbox extension on
-// the container per operation, verified copies, import
-// receipts). Resolution, import, and delete all end in an
-// honest status; a successful import or delete offers the
-// app's standard respring prompt, because SpringBoard only
-// reloads the wallpaper store when it (re)starts.
-//
-// Two import methods (v8.0): Normal (the v7.0 import) and
-// Via Airlift (the copy step through the Airlift exploit,
-// pairing + VPN transport, iOS 17 / 18 / 26 / 27 with iOS 27
-// capped at 27.2 beta 2 — the container is resolved over the
-// tunnel, no container scan needed, fix round 8). Normal runs
-// on iOS 26.0 .. 27.3 beta 1; on 27.3 beta 2+ the escape is
-// patched and the page shows the honest blocked state.
-//
-// The page renders as Liquid Glass cards (WTGlassPage /
-// WTSectionCard), like every other page since v3.8.
 
 struct PosterBoardView: View {
     @EnvironmentObject private var wtLang: WTLangStore
