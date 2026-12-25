@@ -74,5 +74,10 @@ extension WTStrings {
         "The preference file could not be written.": "Не удалось записать файл настроек.",
         "The write could not be verified.": "Не удалось проверить запись.",
         "Saved — respring to apply.": "Сохранено — сделайте respring.",
+        "Icon Style": "Стиль иконок",
+        "iOS 18 Icons": "Иконки iOS 18",
+        "iOS 6 Style": "Стиль iOS 6",
+        "iOS 6 Style adds the old glossy highlight and a rounded bezel to the icons.": "Стиль iOS 6 добавляет иконкам старый глянцевый блик и скруглённую рамку.",
+        "Give the Home Screen the iOS 18 icons — or the same icons in iOS 6 style.": "Значки iOS 18 на домашнем экране — или те же значки в стиле iOS 6.",
     ]
 }

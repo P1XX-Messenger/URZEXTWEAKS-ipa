@@ -187,6 +187,11 @@ struct IconPackView: View {
     @State private var selectedIDs: Set<String> = Set(IconPackAssets.all.map(\.bundleID))
     @State private var hideDisplayNames = false
     @State private var asAppClips = false
+    @AppStorage("wt.iconPackStyle") private var styleRaw = IconPackStyle.ios18.rawValue
+
+    private var currentStyle: IconPackStyle {
+        IconPackStyle(rawValue: styleRaw) ?? .ios18
+    }
 
     private var selectedApps: [IconPackApp] {
         IconPackAssets.all.filter { selectedIDs.contains($0.bundleID) }
@@ -234,6 +239,25 @@ struct IconPackView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                 }
+            }
+
+            // Icon style: the bundled artwork, or the iOS 6 gloss.
+            WTSectionCard(header: wtLang.tr("Icon Style"), headerIcon: "paintbrush") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(wtLang.tr("Icon Style"), selection: $styleRaw) {
+                        Text(wtLang.tr("iOS 18 Icons")).tag(IconPackStyle.ios18.rawValue)
+                        Text(wtLang.tr("iOS 6 Style")).tag(IconPackStyle.ios6.rawValue)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 14)
+                    Text(wtLang.tr("iOS 6 Style adds the old glossy highlight and a rounded bezel to the icons."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                }
+                .padding(.top, 12)
             }
 
             // App list with selection + icon previews.
@@ -313,8 +337,8 @@ struct IconPackView: View {
             }
         } label: {
             HStack(spacing: 10) {
-                if UIImage(named: app.imagesetName) != nil {
-                    Image(app.imagesetName)
+                if let preview = IconPackStyle.styledImage(for: app, style: currentStyle) {
+                    Image(uiImage: preview)
                         .resizable()
                         .scaledToFit()
                         .frame(width: 44, height: 44)

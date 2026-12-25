@@ -254,7 +254,7 @@ struct SandboxView: View {
                             PosterBoardView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2", subtitle: lang.tr("Give the Home Screen the iOS 18 icons.")) {
+                        utilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2", subtitle: lang.tr("Give the Home Screen the iOS 18 icons — or the same icons in iOS 6 style.")) {
                             IconPackView()
                         }
                         Divider().padding(.leading, 14)

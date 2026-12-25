@@ -60,7 +60,7 @@ enum WebClipIconPack {
     }
 
     static func iconPNGData(for app: IconPackApp) -> Data? {
-        guard let image = UIImage(named: app.imagesetName) else { return nil }
+        guard let image = IconPackStyle.styledImage(for: app, style: IconPackStyle.current) else { return nil }
         return image.pngData()
     }
 }
