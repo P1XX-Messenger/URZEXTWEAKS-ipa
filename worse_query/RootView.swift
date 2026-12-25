@@ -55,7 +55,7 @@ struct RootView: View {
     private var tabView: some View {
         TabView(selection: $selectedTab) {
             SandboxView(console: console)
-                .tabItem { Label("Sandbox", systemImage: "shippingbox") }
+                .tabItem { Label(langStore.tr("Menu"), systemImage: "square.grid.2x2") }
                 .tag(AppTab.sandbox)
 
             TweaksView(console: console, manager: gestalt,

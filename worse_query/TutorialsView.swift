@@ -46,7 +46,7 @@ struct TutorialsView: View {
                     Divider().padding(.leading, 14)
                     step(4, wtLang.tr("Install tab → Provisioning: fill in the fields below, tap Provision, and wait for \"profile OK\". Your Team ID is shown in the app's Certificates tab.")) {
                         monoLine("Bundle ID: cc.forcequit.worse-query.<Your Team ID>")
-                        monoLine("App name: WorkTweaks")
+                        monoLine("App name: URZEXTWEAKS")
                         monoLine("App Group ID: group.cc.forcequit.worse-query.<Your Team ID>")
                     }
                     Divider().padding(.leading, 14)

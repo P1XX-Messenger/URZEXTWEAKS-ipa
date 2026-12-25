@@ -945,7 +945,7 @@ final class GestaltManager: ObservableObject {
         guard grantMGAccess() else {
             isLoading = false
             isValid = false
-            lastError = "Sandbox extension failed (code \(mgHandle)). Run App Group Diagnostics in the Sandbox tab."
+            lastError = "Sandbox extension failed (code \(mgHandle)). Run App Group Diagnostics in the Menu tab."
             refreshSnapshots()
             return
         }

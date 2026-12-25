@@ -39,9 +39,9 @@ func wtContainerIdentifier(atPath path: String) -> String? {
     guard handle > 0 else { return nil }
     defer { releaseExtension(handle) }
 
-    var buf = [CChar](repeating: 0, count: 512)
-    let len = getxattr(path, "com.apple.containermanager.identifier", &buf, 511, 0, 0)
-    if len > 0 { return String(cString: buf) }
+    if let identifier = wtContainerXattrIdentifier(atPath: path) {
+        return identifier
+    }
 
     for name in [".com.apple.mobile_container_manager.metadata.plist",
                  "com.apple.mobile_container_manager.metadata.plist"] {
@@ -55,6 +55,37 @@ func wtContainerIdentifier(atPath path: String) -> String? {
         return identifier
     }
     return nil
+}
+
+/// The container's bundle id straight from its xattrs. It consumes no
+/// extension of its own — the caller already holds the grant.
+/// iOS 27.2 replaced `com.apple.containermanager.identifier` with
+/// `com.apple.containermanager.identity`, a multi-line value whose
+/// `identifier:` line carries the bundle id, so both are read here.
+func wtContainerXattrIdentifier(atPath path: String) -> String? {
+    if let identifier = wtXattrString(atPath: path, name: "com.apple.containermanager.identifier"),
+       !identifier.isEmpty {
+        return identifier
+    }
+    if let identity = wtXattrString(atPath: path, name: "com.apple.containermanager.identity") {
+        for line in identity.split(whereSeparator: \.isNewline).reversed() {
+            let trimmed = String(line).trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("identifier:") else { continue }
+            let value = trimmed.dropFirst("identifier:".count).trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty { return value }
+        }
+    }
+    return nil
+}
+
+/// Reads a string xattr, sizing the buffer from the value's length.
+func wtXattrString(atPath path: String, name: String) -> String? {
+    let size = getxattr(path, name, nil, 0, 0, 0)
+    guard size > 0 else { return nil }
+    var buf = [CChar](repeating: 0, count: size + 1)
+    let len = getxattr(path, name, &buf, size, 0, 0)
+    guard len > 0 else { return nil }
+    return String(cString: buf)
 }
 
 /// Human-friendly byte size for container/file rows.

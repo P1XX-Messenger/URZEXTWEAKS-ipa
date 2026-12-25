@@ -143,10 +143,23 @@ final class WTLangStore: ObservableObject {
     }
 
     /// Translate an English source string. Missing keys fall
-    /// back to the English source itself.
+    /// back to the English source itself. The app's own name is
+    /// swapped here, so every string (and every translation of
+    /// it) shows URZEXTWEAKS.
     func tr(_ key: String) -> String {
-        if language == .enUS { return key }
-        return WTStrings.table[language.rawValue]?[key] ?? key
+        let text: String
+        if language == .enUS {
+            text = key
+        } else {
+            text = WTStrings.table[language.rawValue]?[key] ?? key
+        }
+        return Self.rebranded(text)
+    }
+
+    /// The app's name everywhere in the UI.
+    static func rebranded(_ text: String) -> String {
+        text.replacingOccurrences(of: "WorkTweaks", with: "URZEXTWEAKS")
+            .replacingOccurrences(of: "WORKTWEAKS", with: "URZEXTWEAKS")
     }
 
     /// Translate a format string, keeping the %@ / %d
@@ -167,7 +180,7 @@ enum WTStrings {
         "id": id.merging(newStringsID) { _, new in new }.merging(newStrings2ID) { _, new in new }.merging(newStrings3ID) { _, new in new },
         "zh-Hans": zhHans.merging(newStringsZhHans) { _, new in new }.merging(newStrings2ZhHans) { _, new in new },
         "vi": vi.merging(newStringsVi) { _, new in new }.merging(newStrings2Vi) { _, new in new },
-        "ru": ru.merging(newStringsRu) { _, new in new }.merging(newStrings2Ru) { _, new in new },
+        "ru": ru.merging(newStringsRu) { _, new in new }.merging(newStrings2Ru) { _, new in new }.merging(menuRu) { _, new in new },
         "ar": ar.merging(newStringsAr) { _, new in new }.merging(newStrings2Ar) { _, new in new },
         "pt-BR": ptBR.merging(newStringsPtBR) { _, new in new }.merging(newStrings2PtBR) { _, new in new },
         "es": es.merging(newStringsEs) { _, new in new }.merging(newStrings2Es) { _, new in new },

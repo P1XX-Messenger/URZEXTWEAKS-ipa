@@ -41,7 +41,7 @@ struct CacheExtraView: View {
         NavigationStack {
             WTGlassPage {
                 WTPageHeader(
-                    kicker: "WORKTWEAKS • CACHE EXTRA",
+                    kicker: "URZEXTWEAKS • CACHE EXTRA",
                     title: "Cache Extra",
                     subtitle: "Type any CacheExtra key and value — the core system exposes the raw MobileGestalt dictionary. Edits are staged in memory like the tweak toggles: press Apply Tweaks in the Tweaks tab to write them (you'll get the Respring / Restart choice).",
                     friend: .star

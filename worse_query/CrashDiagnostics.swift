@@ -220,9 +220,7 @@ final class CrashDiagnostics: ObservableObject {
             if !isGroup, underGrant {
                 // Free under the parent grant: no per-child
                 // grant needed to read the xattr.
-                var buf = [CChar](repeating: 0, count: 512)
-                let len = getxattr(child, "com.apple.containermanager.identifier", &buf, 511, 0, 0)
-                if len > 0, String(cString: buf) == osanalyticsGroupID {
+                if wtContainerXattrIdentifier(atPath: child) == osanalyticsGroupID {
                     isGroup = true
                 }
             }

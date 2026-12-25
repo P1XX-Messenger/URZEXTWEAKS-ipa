@@ -13,7 +13,7 @@ struct LogView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         WTPageHeader(
-                            kicker: "WORKTWEAKS • LOG",
+                            kicker: "URZEXTWEAKS • LOG",
                             title: wtLang.tr("Log"),
                             subtitle: wtLang.tr("Live console output — newest lines at the bottom."),
                             friend: .cat
@@ -69,7 +69,7 @@ struct LogView: View {
         // lines inside the log are kept.
         if lines.last == "" { lines.removeLast() }
         let plist: [String: Any] = [
-            "App": "WorkTweaks",
+            "App": "URZEXTWEAKS",
             "ExportedAt": Date(),
             "LineCount": lines.count,
             "Lines": lines,

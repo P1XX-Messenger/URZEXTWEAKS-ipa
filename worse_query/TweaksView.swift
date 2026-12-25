@@ -160,7 +160,7 @@ struct TweaksView: View {
             .animation(.wtMenu, value: tweaksEnabled)
             .animation(.wtMenu, value: uiVersionRaw)
             // refresh / tutorials / license) only; the
-            .navigationTitle(uiVersion == .aesthetic ? "" : "WorkTweaks")
+            .navigationTitle(uiVersion == .aesthetic ? "" : "URZEXTWEAKS")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if tweaksEnabled && SupportInfo.tweaksMenuUnlocked && uiVersion != .simple {
@@ -383,7 +383,7 @@ struct TweaksView: View {
                 Text(wtLang.tr("Tweaks are locked"))
                     .font(.title3.weight(.bold))
                 if SupportInfo.tweaksMenuUnlocked {
-                    Text(wtLang.tr("Go to the Sandbox tab and turn on Start Tweaks Feature to unlock the Tweaks tab."))
+                    Text(wtLang.tr("Go to the Menu tab and turn on Start Tweaks Feature to unlock the Tweaks tab."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -401,7 +401,7 @@ struct TweaksView: View {
                     SoundEffects.playTap()
                     onOpenSandbox()
                 } label: {
-                    Label(wtLang.tr("Go to Sandbox Tab"), systemImage: "shippingbox")
+                    Label(wtLang.tr("Go to Menu Tab"), systemImage: "square.grid.2x2")
                         .font(.headline)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 4)
@@ -452,7 +452,7 @@ struct TweaksView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 WTPageHeader(
-                    kicker: "WORKTWEAKS • TWEAK LIBRARY",
+                    kicker: "URZEXTWEAKS • TWEAK LIBRARY",
                     title: wtLang.tr("Explore tweaks"),
                     subtitle: wtLang.tr("Pick a tweak, turn it on, then apply it."),
                     friend: .tweaky
@@ -531,7 +531,7 @@ struct TweaksView: View {
 
     private var aestheticTwoColumnView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WorkTweaks")
+            Text("URZEXTWEAKS")
                 .font(.system(size: 34, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -594,7 +594,7 @@ struct TweaksView: View {
 
     private var identityMiniCard: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("WorkTweaks")
+            Text("URZEXTWEAKS")
                 .font(.subheadline.weight(.semibold))
             Text(wtLang.tr("Version %@", appVersion))
                 .font(.caption)

@@ -15,7 +15,7 @@ struct WelcomeView: View {
 
     private var versionText: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "8.0"
-        return "WorkTweaks v\(v)"
+        return "URZEXTWEAKS v\(v)"
     }
 
     var body: some View {
@@ -165,7 +165,7 @@ private struct DeveloperPage: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                     )
-                    .accessibilityLabel("WorkTweaks")
+                    .accessibilityLabel("URZEXTWEAKS")
                     .padding(.top, 8)
 
                 VStack(alignment: .leading, spacing: 8) {

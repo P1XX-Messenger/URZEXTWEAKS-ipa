@@ -236,10 +236,7 @@ func leakPaths(_ filter: String) {
         for path in paths {
             let handle = consumeExtension(path)
             if handle > 0 {
-                var buf = [CChar](repeating: 0, count: 512)
-                let len = getxattr(path, "com.apple.containermanager.identifier", &buf, 511, 0, 0)
-                if len > 0 {
-                    let bundleID = String(cString: buf)
+                if let bundleID = wtContainerXattrIdentifier(atPath: path) {
                     print("\n\(bundleID): \(path)\n")
                 }
                 releaseExtension(handle)
@@ -279,10 +276,7 @@ func listPaths(_ path: String) {
 
     for path in collected {
         print(path)
-        var buf = [CChar](repeating: 0, count: 512)
-        let len = getxattr(path, "com.apple.containermanager.identifier", &buf, 511, 0, 0)
-        if len > 0 {
-            let bundleID = String(cString: buf)
+        if let bundleID = wtContainerXattrIdentifier(atPath: path) {
             print("\n\(bundleID): \(path)\n")
         }
     }

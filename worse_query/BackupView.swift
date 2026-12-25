@@ -10,7 +10,7 @@ struct BackupView: View {
         NavigationStack {
             WTGlassPage {
                 WTPageHeader(
-                    kicker: "WORKTWEAKS • BACKUP",
+                    kicker: "URZEXTWEAKS • BACKUP",
                     title: wtLang.tr("Backup"),
                     subtitle: wtLang.tr("A snapshot is also created automatically at every Apply, containing the state that Apply just produced. The Original backup is created once, the first time MobileGestalt is read successfully."),
                     friend: .cloud

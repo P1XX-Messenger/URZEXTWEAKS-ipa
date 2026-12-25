@@ -56,7 +56,7 @@ struct IntroGatingView: View {
     var body: some View {
         WTGlassPage {
             WTPageHeader(
-                kicker: "WORKTWEAKS • SETUP",
+                kicker: "URZEXTWEAKS • SETUP",
                 title: wtLang.tr("Before You Start"),
                 subtitle: wtLang.tr("Back up MobileGestalt and Thermal first, so you can always restore.")
             )

@@ -48,12 +48,12 @@ struct SandboxView: View {
     private var sandboxHeader: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("WORKTWEAKS • SANDBOX")
+                Text("URZEXTWEAKS • MENU")
                     .font(.system(size: 13, weight: .semibold))
                     .tracking(1.5)
                     .foregroundStyle(Color.accentColor)
                 HStack(spacing: 8) {
-                    Text("Sandbox")
+                    Text(lang.tr("Menu"))
                         .font(.system(size: 34, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -84,7 +84,7 @@ struct SandboxView: View {
                                 .frame(width: 64, height: 64)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
-                                (Text("WorkTweaks")
+                                (Text("URZEXTWEAKS")
                                     .font(.title3.weight(.semibold))
                                 + Text(" v\(appVersion)")
                                     .font(.caption)
@@ -171,7 +171,15 @@ struct SandboxView: View {
                     LanguagePickerSheet()
                 }
 
-                WTSectionCard(header: lang.tr("Tweaks"), headerIcon: SupportInfo.tweaksMenuUnlocked ? "slider.horizontal.3" : "lock.fill") {
+                WTSectionCard(header: lang.tr("Local AI"), headerIcon: "sparkles") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        utilityRow(lang.tr("Ask about this app"), systemImage: "text.bubble", subtitle: lang.tr("Offline answers about the menus and features.")) {
+                            WTLocalAIView()
+                        }
+                    }
+                }
+
+                WTSectionCard(header: lang.tr("Settings"), headerIcon: "gearshape") {
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(lang.tr("Start Tweaks Feature"), isOn: $tweaksEnabled)
                             .font(.subheadline.weight(.semibold))
@@ -240,23 +248,55 @@ struct SandboxView: View {
                     .animation(.wtMenu, value: mascotsEnabled)
                 }
 
-                WTSectionCard(header: lang.tr("System"), headerIcon: "gearshape") {
+                WTSectionCard(header: lang.tr("Wallpapers & icons"), headerIcon: "photo.on.rectangle") {
                     VStack(alignment: .leading, spacing: 0) {
-                        utilityRow("Sandbox Escape", systemImage: "lock.open") {
-                            SandboxEscapePage(path: $path, sandboxHandle: $sandboxHandle)
+                        utilityRow("PosterBoard", systemImage: "photo", subtitle: lang.tr("Add your own wallpapers from .tendies files or from your photos.")) {
+                            PosterBoardView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow(lang.tr("Path Enumeration"), systemImage: "list.bullet.indent") {
-                            PathEnumerationPage(path: path)
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("App Group", systemImage: "person.2") {
-                            AppGroupPage(groupText: $groupText)
+                        utilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2", subtitle: lang.tr("Give the Home Screen the iOS 18 icons.")) {
+                            IconPackView()
                         }
                     }
                 }
 
-                WTSectionCard(header: lang.tr("Media"), headerIcon: "photo") {
+                WTSectionCard(header: lang.tr("Storage & cleanup"), headerIcon: "internaldrive") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        utilityRow(lang.tr("Cache Data Cleaner"), systemImage: "trash", subtitle: lang.tr("Empty app cache folders to free up space.")) {
+                            CacheCleanerView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("Splash Ad Cache Lock", systemImage: "shield.slash", subtitle: lang.tr("Lock splash-ad caches so ads stop downloading.")) {
+                            AdCacheBlockerView()
+                        }
+                    }
+                }
+
+                WTSectionCard(header: lang.tr("Files & Sharing"), headerIcon: "folder") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        utilityRow(lang.tr("App Data"), systemImage: "folder", subtitle: lang.tr("Browse and edit app files, plists and databases.")) {
+                            AppDataView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("Save Vault", systemImage: "archivebox", subtitle: lang.tr("Back up app data into a ZIP vault and restore it later.")) {
+                            SaveVaultView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("Wi-Fi File Sharing", systemImage: "wifi", subtitle: lang.tr("Open this app's folder from a computer browser.")) {
+                            WiFiShareView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("Voice Memos & AI Cache", systemImage: "waveform", subtitle: lang.tr("Export voice memos and inspect AI caches.")) {
+                            VoiceMemosAIView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("Adnan.120hz Repository", systemImage: "shippingbox", subtitle: lang.tr("Community tweak packages.")) {
+                            RepositoryView()
+                        }
+                    }
+                }
+
+                WTSectionCard(header: lang.tr("System tweaks"), headerIcon: "slider.horizontal.3", footer: lang.tr("These change system files. Back up first.")) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 10) {
                             RowIcon(systemImage: "externaldrive.fill")
@@ -274,96 +314,68 @@ struct SandboxView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 13)
                         Divider().padding(.leading, 14)
-                        utilityRow("PosterBoard", systemImage: "photo") {
-                            PosterBoardView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow(lang.tr("Cache Data Cleaner"), systemImage: "trash") {
-                            CacheCleanerView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Splash Ad Cache Lock", systemImage: "shield.slash") {
-                            AdCacheBlockerView()
-                        }
-                    }
-                }
-
-                WTSectionCard(header: lang.tr("v8.0 Feature"), headerIcon: "arrow.triangle.2.circlepath") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        highRiskUtilityRow(lang.tr("Disable Thermal"), systemImage: "thermometer") {
+                        highRiskUtilityRow(lang.tr("Disable Thermal"), systemImage: "thermometer", subtitle: lang.tr("Turn off thermal throttling for more performance.")) {
                             DisableThermalView()
                         }
                         Divider().padding(.leading, 14)
-                        highRiskUtilityRow(lang.tr("Enable Thermal"), systemImage: "arrow.uturn.backward") {
+                        highRiskUtilityRow(lang.tr("Enable Thermal"), systemImage: "arrow.uturn.backward", subtitle: lang.tr("Undo Disable Thermal.")) {
                             EnableThermalView()
                         }
                         Divider().padding(.leading, 14)
-                        highRiskUtilityRow(lang.tr("Disable Dynamic Island"), systemImage: "iphone") {
+                        highRiskUtilityRow(lang.tr("Disable Dynamic Island"), systemImage: "iphone", subtitle: lang.tr("Hide the Dynamic Island.")) {
                             DisableDynamicIslandView()
                         }
                         Divider().padding(.leading, 14)
-                        highRiskUtilityRow(lang.tr("Disable OTA"), systemImage: "arrow.down.circle") {
+                        highRiskUtilityRow(lang.tr("Disable OTA"), systemImage: "arrow.down.circle", subtitle: lang.tr("Stop iOS software-update prompts.")) {
                             DisableOTAView()
                         }
-                        Divider().padding(.leading, 14)
-                        highRiskUtilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2") {
-                                IconPackView()
-                            }
                     }
                 }
 
                 WTSectionCard(header: lang.tr("Diagnostics"), headerIcon: "stethoscope") {
                     VStack(alignment: .leading, spacing: 0) {
-                        utilityRow("Battery & Thermal", systemImage: "battery.100") {
+                        utilityRow("Battery & Thermal", systemImage: "battery.100", subtitle: lang.tr("Battery health, cycle count and temperature log.")) {
                             BatteryDiagnosticsView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow("Jetsam & Crash", systemImage: "doc.text.magnifyingglass") {
+                        utilityRow("Jetsam & Crash", systemImage: "doc.text.magnifyingglass", subtitle: lang.tr("Reports iOS saves when it kills or crashes an app.")) {
                             CrashDiagnosticsView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow(lang.tr("Configuration Profiles"), systemImage: "person.badge.key") {
+                        utilityRow(lang.tr("Configuration Profiles"), systemImage: "person.badge.key", subtitle: lang.tr("View the profiles installed on this device.")) {
                             ProfileViewerView()
-                        }
-                    }
-                }
-
-                WTSectionCard(header: lang.tr("Files & Sharing"), headerIcon: "folder") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        utilityRow(lang.tr("App Data"), systemImage: "folder") {
-                            AppDataView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Adnan.120hz Repository", systemImage: "shippingbox") {
-                            RepositoryView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Save Vault", systemImage: "archivebox") {
-                            SaveVaultView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Wi-Fi File Sharing", systemImage: "wifi") {
-                            WiFiShareView()
-                        }
-                        Divider().padding(.leading, 14)
-                        utilityRow("Voice Memos & AI Cache", systemImage: "waveform") {
-                            VoiceMemosAIView()
                         }
                     }
                 }
 
                 WTSectionCard(header: lang.tr("Pairing & Airlift"), headerIcon: "airplane") {
                     VStack(alignment: .leading, spacing: 0) {
-                        utilityRow(lang.tr("Get Pairing File"), systemImage: "key.fill") {
+                        utilityRow(lang.tr("Get Pairing File"), systemImage: "key.fill", subtitle: lang.tr("Pair this iPhone on-device for Airlift.")) {
                             PairingView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow("Airlift", systemImage: "airplane") {
+                        utilityRow("Airlift", systemImage: "airplane", subtitle: lang.tr("Install wallpapers and passcode themes over the pairing tunnel.")) {
                             AirliftView()
                         }
                         Divider().padding(.leading, 14)
-                        utilityRow(lang.tr("All data changed"), systemImage: "clock.arrow.circlepath") {
+                        utilityRow(lang.tr("All data changed"), systemImage: "clock.arrow.circlepath", subtitle: lang.tr("History of everything you have applied.")) {
                             AllDataChangedView()
+                        }
+                    }
+                }
+
+                WTSectionCard(header: lang.tr("Developer"), headerIcon: "hammer") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        utilityRow("Sandbox Escape", systemImage: "lock.open", subtitle: lang.tr("Let the app read a path outside its sandbox.")) {
+                            SandboxEscapePage(path: $path, sandboxHandle: $sandboxHandle)
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow(lang.tr("Path Enumeration"), systemImage: "list.bullet.indent", subtitle: lang.tr("List the folders of a path by inode (pathleak).")) {
+                            PathEnumerationPage(path: path)
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow("App Group", systemImage: "person.2", subtitle: lang.tr("Set and check the App Group this app is signed with.")) {
+                            AppGroupPage(groupText: $groupText)
                         }
                     }
                 }
@@ -406,22 +418,18 @@ struct SandboxView: View {
                     }
                 }
             }
-            .navigationTitle("Sandbox")
+            .navigationTitle(lang.tr("Menu"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
 
-    private func utilityRow<Destination: View>(_ title: String, systemImage: String, @ViewBuilder destination: () -> Destination) -> some View {
+    private func utilityRow<Destination: View>(_ title: String, systemImage: String, subtitle: String? = nil, @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
             destination()
         } label: {
             HStack(spacing: 10) {
                 RowIcon(systemImage: systemImage)
-                Text(title)
-                    .font(.subheadline)
-                    // Wrap the label instead of truncating it at
-                    // Large Text.
-                    .fixedSize(horizontal: false, vertical: true)
+                rowText(title, subtitle: subtitle)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -435,23 +443,33 @@ struct SandboxView: View {
         .simultaneousGesture(TapGesture().onEnded { _ in SoundEffects.playTap() })
     }
 
-    private func highRiskUtilityRow<Destination: View>(_ title: String, systemImage: String, @ViewBuilder destination: () -> Destination) -> some View {
+    private func highRiskUtilityRow<Destination: View>(_ title: String, systemImage: String, subtitle: String? = nil, @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
             destination()
         } label: {
             HStack(spacing: 10) {
                 RowIcon(systemImage: systemImage)
-                Text(title)
-                    .font(.subheadline)
-                    // Wrap the label instead of truncating it at
-                    // Large Text.
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(lang.tr("HIGH RISK"))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Color.red, in: Capsule())
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.subheadline)
+                            // Wrap the label instead of truncating it at
+                            // Large Text.
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(lang.tr("HIGH RISK"))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.red, in: Capsule())
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -463,6 +481,23 @@ struct SandboxView: View {
         }
         .buttonStyle(.plain)
         .simultaneousGesture(TapGesture().onEnded { _ in SoundEffects.playTap() })
+    }
+
+    /// The title of a menu row, with its one-line explanation under it.
+    private func rowText(_ title: String, subtitle: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.subheadline)
+                // Wrap the label instead of truncating it at
+                // Large Text.
+                .fixedSize(horizontal: false, vertical: true)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     /// One label/value line of the identity card's device-details

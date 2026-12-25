@@ -290,7 +290,7 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = WorkTweaks;
+				INFOPLIST_KEY_CFBundleDisplayName = URZEXTWEAKS;
 				INFOPLIST_KEY_CFBundleURLTypes = (
 					{
 						CFBundleTypeRole = Editor;
@@ -364,7 +364,7 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 				);
-				INFOPLIST_KEY_CFBundleDisplayName = WorkTweaks;
+				INFOPLIST_KEY_CFBundleDisplayName = URZEXTWEAKS;
 				INFOPLIST_KEY_CFBundleURLTypes = (
 					{
 						CFBundleTypeRole = Editor;

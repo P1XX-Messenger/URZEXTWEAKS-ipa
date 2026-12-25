@@ -1,0 +1,3 @@
+# Built IPAs and FreeMilk's own project icon
+*.ipa
+.freemilk/
