@@ -248,7 +248,7 @@ struct SandboxView: View {
                     .animation(.wtMenu, value: mascotsEnabled)
                 }
 
-                WTSectionCard(header: lang.tr("Wallpapers & icons"), headerIcon: "photo.on.rectangle") {
+                WTSectionCard(header: lang.tr("Appearance"), headerIcon: "photo.on.rectangle") {
                     VStack(alignment: .leading, spacing: 0) {
                         utilityRow("PosterBoard", systemImage: "photo", subtitle: lang.tr("Add your own wallpapers from .tendies files or from your photos.")) {
                             PosterBoardView()
@@ -256,6 +256,10 @@ struct SandboxView: View {
                         Divider().padding(.leading, 14)
                         utilityRow(lang.tr("iOS 18 Icon Pack"), systemImage: "square.grid.2x2", subtitle: lang.tr("Give the Home Screen the iOS 18 icons.")) {
                             IconPackView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow(lang.tr("Liquid Glass"), systemImage: "sparkles.rectangle.stack", subtitle: lang.tr("Turn Liquid Glass off or soften its effects.")) {
+                            WTLiquidGlassView()
                         }
                     }
                 }
@@ -298,22 +302,6 @@ struct SandboxView: View {
 
                 WTSectionCard(header: lang.tr("System tweaks"), headerIcon: "slider.horizontal.3", footer: lang.tr("These change system files. Back up first.")) {
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 10) {
-                            RowIcon(systemImage: "externaldrive.fill")
-                            Text(lang.tr("Disable Full Liquid Glass"))
-                                .font(.subheadline)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(lang.tr("(PC only)"))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                            Image(systemName: "lock.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 13)
-                        Divider().padding(.leading, 14)
                         highRiskUtilityRow(lang.tr("Disable Thermal"), systemImage: "thermometer", subtitle: lang.tr("Turn off thermal throttling for more performance.")) {
                             DisableThermalView()
                         }

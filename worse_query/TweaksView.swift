@@ -71,6 +71,38 @@ enum TweakCategory {
         // Tweaks
         "boot_shutdown_chime": .tweaks,
         "disable_region_restrictions": .tweaks,
+        // Camera, media and health (CacheData slots)
+        "photos_clean_up": .appleIntelligence,
+        "handwriting_synthesis": .appleIntelligence,
+        "audio_mix": .addFeature,
+        "spatial_audio_recording": .addFeature,
+        "facetime_spatial_audio": .addFeature,
+        "responsive_shutter": .addFeature,
+        "spatial_overcapture": .addFeature,
+        "stereo_audio_recording": .addFeature,
+        "p3_color_space_video": .addFeature,
+        "photos_local_light": .addFeature,
+        "tone_mapping": .addFeature,
+        "hdr_deferred_processing": .addFeature,
+        "shutter_sound_relaxation": .addFeature,
+        "concurrent_high_low_power_mics": .addFeature,
+        "camera_control_slide": .addFeature,
+        "camera_control_detents": .addFeature,
+        "camera_control_haptics": .addFeature,
+        "carplay_ultra": .addFeature,
+        "legacy_battery_info": .addFeature,
+        "legacy_end_of_charge_info": .addFeature,
+        "hearing_aid_equalization": .addFeature,
+        "hearing_aid_low_energy": .addFeature,
+        "hearing_aid_power_reduction": .addFeature,
+        "sleep_apnea_tracking": .addFeature,
+        "us_blood_oxygen": .addFeature,
+        "workout_ultra_mode": .addFeature,
+        "time_in_daylight": .addFeature,
+        "hypertension_notifications": .addFeature,
+        "high_luminance_always_on_display": .display,
+        "aod_flipbook_buffer": .display,
+        "120hz_touch_delivery": .display,
     ]
 
     static func section(of tweak: GestaltTweak) -> TweakSection {
@@ -1038,6 +1070,8 @@ struct TweaksView: View {
             // Same device conditionals as the old list layout.
             if tweak.id == "tap_to_wake" && !hasHomeButton() { return false }
             if tweak.id == "stage_manager_support" && UIDevice.current.userInterfaceIdiom != .pad { return false }
+            // CacheData-slot tweaks only appear when this iOS has the slots.
+            if !TweakCatalog.isAvailable(tweak, in: manager.dictNow) { return false }
             switch section {
             case .all:
                 return true

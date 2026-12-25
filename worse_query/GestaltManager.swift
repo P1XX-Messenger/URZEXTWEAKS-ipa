@@ -445,6 +445,56 @@ private func makeTweak<T: Equatable>(
     )
 }
 
+/// A tweak that flips boolean CacheData slots (camera, display and
+/// health features Apple keeps off). The slot offset is resolved from
+/// the running libMobileGestalt, so a key this iOS does not know simply
+/// can't be applied.
+private func makeSlotTweak(
+    title: String,
+    keys: [String],
+    infoType: GestaltTweak.InfoType? = nil,
+    infoMessage: String? = nil
+) -> GestaltTweak {
+    GestaltTweak(
+        id: slug(title),
+        title: title,
+        minv: nil,
+        infoType: infoType,
+        infoMessage: infoMessage,
+        keys: [],
+        canApply: { dict in
+            guard let cacheData = dict["CacheData"] as? NSMutableData else {
+                return "CacheData is missing from MobileGestalt."
+            }
+            for key in keys where cacheDataSafeOffset(key, in: cacheData) == nil {
+                return "This feature is not available on this iOS version or device."
+            }
+            return nil
+        },
+        read: { dict in
+            guard let cacheData = dict["CacheData"] as? NSMutableData else { return false }
+            return keys.allSatisfy { key in
+                guard let offset = cacheDataSafeOffset(key, in: cacheData) else { return false }
+                return cacheData.bytes.load(fromByteOffset: offset, as: Int.self) == 1
+            }
+        },
+        writeOn: { dict in
+            guard let cacheData = dict["CacheData"] as? NSMutableData else { return }
+            for key in keys {
+                guard let offset = cacheDataSafeOffset(key, in: cacheData) else { continue }
+                cacheData.mutableBytes.storeBytes(of: 1, toByteOffset: offset, as: Int.self)
+            }
+        },
+        writeOff: { dict in
+            guard let cacheData = dict["CacheData"] as? NSMutableData else { return }
+            for key in keys {
+                guard let offset = cacheDataSafeOffset(key, in: cacheData) else { continue }
+                cacheData.mutableBytes.storeBytes(of: 0, toByteOffset: offset, as: Int.self)
+            }
+        }
+    )
+}
+
 private let regionCodeKey = "h63QSdBCiT/z0WU6rdQv6Q"
 private let regionInfoKey = "yK+xavymRGZ3xWc1tb8XDg"
 
@@ -658,6 +708,40 @@ enum TweakCatalog {
                 cacheData.mutableBytes.storeBytes(of: 0, toByteOffset: offBuild, as: Int.self)
             }
         ),
+
+        // CacheData slot tweaks: camera, media, health and display
+        // features that iOS hides behind hardware flags.
+        makeSlotTweak(title: "Photos Clean Up", keys: ["XNCjqOupLM/S8fNyxRNQTA"], infoType: .info, infoMessage: "Adds the Clean Up tool in Photos. Needs a supported device and Apple Intelligence."),
+        makeSlotTweak(title: "Handwriting Synthesis", keys: ["YgYIIViDt1kgzyIsIV61vA"], infoType: .info, infoMessage: "Adds the handwriting synthesis tool in Notes."),
+        makeSlotTweak(title: "Audio Mix", keys: ["aVL5GE3tx0LSCI/ErfrJGA"], infoType: .info, infoMessage: "Unlocks Audio Mix in Photos and Camera video editing — the voice separation presets."),
+        makeSlotTweak(title: "Spatial Audio Recording", keys: ["X6NGcYcvHmbqlR8hLXASJA"], infoType: .warning, infoMessage: "3D spatial audio capture. It needs the 4-microphone array of iPhone 16 and newer; on older phones the Studio option in Voice Memos may abort a recording."),
+        makeSlotTweak(title: "FaceTime Spatial Audio", keys: ["/EVOCjM/Nmb2roP5ebtEFA"], infoType: .info, infoMessage: "3D spatial sound during FaceTime calls. Software only."),
+        makeSlotTweak(title: "Responsive Shutter", keys: ["gQDt76Te0SPw7N8oTLrBFw"], infoType: .info, infoMessage: "Shortens the shutter lag so a tapped photo is captured instantly."),
+        makeSlotTweak(title: "Spatial OverCapture", keys: ["SjQQ07G8UacM7E69G7dPbg"], infoType: .info, infoMessage: "Lets the Camera reframe a shot after it is taken."),
+        makeSlotTweak(title: "Stereo Audio Recording", keys: ["YlK+0xmxNWhNn/+r8SM8kA"], infoType: .info, infoMessage: "Stereo sound in video recordings."),
+        makeSlotTweak(title: "P3 Color Space Video", keys: ["1eBwtCIwbIDdC80wiyzfow"], infoType: .info, infoMessage: "Records video in the P3 wide colour gamut."),
+        makeSlotTweak(title: "Photos Local Light", keys: ["m9ORTKMgu9A+zF+A61Zz5A"], infoType: .info, infoMessage: "Enables the local light relighting of photos."),
+        makeSlotTweak(title: "Tone Mapping", keys: ["Lcu6Zck+C/+AMO8qULacDw"], infoType: .info, infoMessage: "Enables the newer tone mapping pipeline for photos."),
+        makeSlotTweak(title: "HDR Deferred Processing", keys: ["JkZlE8z9YwHjE1hnbMhcgA"], infoType: .info, infoMessage: "Enables deferred HDR processing for photos."),
+        makeSlotTweak(title: "Shutter Sound Relaxation", keys: ["P4ZJVy/zYuLy4ejRKP+0DA", "bGUN8lS6sYzy3xhePubp8A", "Bim3FC83Te8QX1kfSpqYKQ"], infoType: .info, infoMessage: "Allows muting the camera shutter sound on Japanese and Korean models — a local SIM may still enforce it."),
+        makeSlotTweak(title: "Concurrent High/Low-Power Mics", keys: ["dI30ovtFUIeLioNQKDMbGQ"], infoType: .info, infoMessage: "Lets Voice Memos record layered audio from both microphone sets."),
+        makeSlotTweak(title: "Camera Control Slide", keys: ["lyJZrSDc8J8eQ5Zb7A1Rvw"], infoType: .info, infoMessage: "Shows the full Camera Control slide settings. Without the physical button it only adds the settings panel."),
+        makeSlotTweak(title: "Camera Control Detents", keys: ["V9pLLbPQhyb75bbdTioZVw"], infoType: .info, infoMessage: "Adds the hardware detents of the Camera Control button."),
+        makeSlotTweak(title: "Camera Control Haptics", keys: ["XriAxQ+JY1z5nt5f3ftXVw"], infoType: .info, infoMessage: "Adds the Camera Control haptic feedback."),
+        makeSlotTweak(title: "High-Luminance Always-On Display", keys: ["7brdL5xrEUWnlF9C0kdg5A"], infoType: .warning, infoMessage: "Boosts the Always-On Display outdoors. Non-LTPO screens use more standby battery."),
+        makeSlotTweak(title: "AOD Flipbook Buffer", keys: ["aoJSd/MXk7M40NgXTM6x+g"], infoType: .info, infoMessage: "Low-power frame buffering for the Always-On Display."),
+        makeSlotTweak(title: "Legacy Battery Info", keys: ["Rq0MF/w+gXM66Ii4fkWOzg"], infoType: .info, infoMessage: "Shows battery manufacture date, first use and cycle count on older devices."),
+        makeSlotTweak(title: "Legacy End-of-Charge Info", keys: ["nfR1IphTGCaoFNu3NrCtWQ"], infoType: .info, infoMessage: "Legacy charging information on older devices."),
+        makeSlotTweak(title: "CarPlay Ultra", keys: ["PR+xeEtTAiUN0R25+EYGfw"], infoType: .info, infoMessage: "Enables the next-generation multi-screen CarPlay Ultra protocol."),
+        makeSlotTweak(title: "120Hz Touch Delivery", keys: ["2OK50OGmkXM1ospsh766WQ"], infoType: .info, infoMessage: "Enables 120Hz touch sampling delivery. A 60Hz display still shows 60 frames."),
+        makeSlotTweak(title: "Hearing Aid Equalization", keys: ["SMgTCc2v9AU2ziIHRX8qww"], infoType: .info, infoMessage: "Hearing health equalization for AirPods Pro 2 and newer."),
+        makeSlotTweak(title: "Hearing Aid Low Energy", keys: ["RyXm3yMC4ejlFvwlEI509w"], infoType: .info, infoMessage: "Low-energy hearing aid mode for supported AirPods."),
+        makeSlotTweak(title: "Hearing Aid Power Reduction", keys: ["u3c0R+31Df4SUTHrICQkTg"], infoType: .info, infoMessage: "Power reduction for hearing aid features."),
+        makeSlotTweak(title: "Sleep Apnea Tracking", keys: ["e0HV2blYUDBk/MsMEQACNA"], infoType: .info, infoMessage: "Adds the Breathing Disturbances page in Health. Needs Apple Watch sleep data."),
+        makeSlotTweak(title: "US Blood Oxygen", keys: ["E4vGMChwcVRKD8hMVxnRvg"], infoType: .info, infoMessage: "Clears the US software block on Blood Oxygen measurements."),
+        makeSlotTweak(title: "Workout Ultra Mode", keys: ["fu+4kyf8VcMBtgbMyJlLtg"], infoType: .info, infoMessage: "Adds the Workout Ultra mode."),
+        makeSlotTweak(title: "Time in Daylight", keys: ["8gVfz9/8R1OtWBBtI0o/+Q"], infoType: .info, infoMessage: "Adds Time in Daylight health tracking."),
+        makeSlotTweak(title: "Hypertension Notifications", keys: ["4fh9efw4o1yaFqkXNCXoeA"], infoType: .info, infoMessage: "Adds hypertension notifications and trend analysis in Health."),
     ]
 
     static func tweak(id: String) -> GestaltTweak? {
@@ -709,7 +793,57 @@ extension TweakCatalog {
         "siri_ai_cache_patch": ("waveform", .purple),
         "enable_ipados_mode": ("ipad", .blue),
         "internal_features": ("ladybug.fill", .green),
+        "photos_clean_up": ("wand.and.stars", .purple),
+        "handwriting_synthesis": ("pencil.and.outline", .purple),
+        "audio_mix": ("waveform", .pink),
+        "spatial_audio_recording": ("waveform.circle.fill", .indigo),
+        "facetime_spatial_audio": ("video.fill", .teal),
+        "responsive_shutter": ("camera.shutter.button.fill", .orange),
+        "spatial_overcapture": ("viewfinder", .blue),
+        "stereo_audio_recording": ("speaker.wave.2.fill", .indigo),
+        "p3_color_space_video": ("film.fill", .pink),
+        "photos_local_light": ("sun.max.fill", .yellow),
+        "tone_mapping": ("circle.lefthalf.filled", .orange),
+        "hdr_deferred_processing": ("camera.filters", .orange),
+        "shutter_sound_relaxation": ("speaker.slash.fill", .gray),
+        "concurrent_high_low_power_mics": ("mic.fill", .pink),
+        "camera_control_slide": ("camera.aperture", .gray),
+        "camera_control_detents": ("slider.horizontal.2.square", .gray),
+        "camera_control_haptics": ("iphone.radiowaves.left.and.right", .gray),
+        "high_luminance_always_on_display": ("sun.max.fill", .yellow),
+        "aod_flipbook_buffer": ("moon.fill", .purple),
+        "legacy_battery_info": ("battery.75", .green),
+        "legacy_end_of_charge_info": ("bolt.fill", .yellow),
+        "carplay_ultra": ("car.fill", .blue),
+        "120hz_touch_delivery": ("hand.tap.fill", .teal),
+        "hearing_aid_equalization": ("ear.fill", .cyan),
+        "hearing_aid_low_energy": ("ear", .cyan),
+        "hearing_aid_power_reduction": ("battery.25", .cyan),
+        "sleep_apnea_tracking": ("bed.double.fill", .indigo),
+        "us_blood_oxygen": ("drop.fill", .red),
+        "workout_ultra_mode": ("figure.run", .green),
+        "time_in_daylight": ("sun.max", .yellow),
+        "hypertension_notifications": ("heart.fill", .red),
     ]
+
+    /// Tweaks that patch CacheData slots. They are listed only when the
+    /// slots exist in the running libMobileGestalt.
+    static let slotTweakIDs: Set<String> = [
+        "photos_clean_up", "handwriting_synthesis", "audio_mix", "spatial_audio_recording",
+        "facetime_spatial_audio", "responsive_shutter", "spatial_overcapture", "stereo_audio_recording",
+        "p3_color_space_video", "photos_local_light", "tone_mapping", "hdr_deferred_processing",
+        "shutter_sound_relaxation", "concurrent_high_low_power_mics", "camera_control_slide",
+        "camera_control_detents", "camera_control_haptics", "high_luminance_always_on_display",
+        "aod_flipbook_buffer", "legacy_battery_info", "legacy_end_of_charge_info", "carplay_ultra",
+        "120hz_touch_delivery", "hearing_aid_equalization", "hearing_aid_low_energy",
+        "hearing_aid_power_reduction", "sleep_apnea_tracking", "us_blood_oxygen",
+        "workout_ultra_mode", "time_in_daylight", "hypertension_notifications",
+    ]
+
+    static func isAvailable(_ tweak: GestaltTweak, in dict: NSMutableDictionary) -> Bool {
+        guard slotTweakIDs.contains(tweak.id) else { return true }
+        return tweak.canApply(dict) == nil
+    }
 }
 
 // MARK: - Plist value description (Backup tab)
