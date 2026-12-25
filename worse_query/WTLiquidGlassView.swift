@@ -7,6 +7,12 @@ struct WTLiquidGlassView: View {
     @ObservedObject private var manager = LiquidGlassManager.shared
     @State private var showRespringChoice = false
     @State private var failure: String?
+    @State private var confirmAction: ConfirmAction?
+
+    private enum ConfirmAction: Equatable {
+        case turnOff
+        case restore
+    }
 
     var body: some View {
         WTGlassPage {
@@ -16,6 +22,58 @@ struct WTLiquidGlassView: View {
                 subtitle: wtLang.tr("Turn Liquid Glass effects off or soften them. Respring to apply.")
             )
             .wtMenuTopDropIn()
+
+            WTSectionCard(
+                header: wtLang.tr("Total removal"),
+                headerIcon: "nosign",
+                footer: wtLang.tr("Writes the glass flags, the Solarium feature flags and Reduce Transparency, then needs a respring.")
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if manager.totalApplied {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Text(wtLang.tr("Liquid Glass is off everywhere"))
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                    }
+                    Text(wtLang.tr("Turns Liquid Glass off system-wide on iOS 26 and iOS 27: no refraction or highlights, all bars and panels become solid grey."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                    Divider().padding(.leading, 14)
+                    Button {
+                        SoundEffects.playTap()
+                        confirmAction = .turnOff
+                    } label: {
+                        Text(wtLang.tr("Turn off Liquid Glass everywhere"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider().padding(.leading, 14)
+                    Button {
+                        SoundEffects.playTap()
+                        confirmAction = .restore
+                    } label: {
+                        Text(wtLang.tr("Restore Liquid Glass"))
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
 
             if manager.isReady {
                 WTSectionCard(header: wtLang.tr("Liquid Glass"), headerIcon: "sparkles.rectangle.stack", footer: wtLang.tr("Respring or restart to see the change.")) {
@@ -103,6 +161,39 @@ struct WTLiquidGlassView: View {
         } message: {
             Text(wtLang.tr("Respring or restart to see the change."))
         }
+        .confirmationDialog(
+            confirmAction == .restore
+                ? wtLang.tr("Restore Liquid Glass?")
+                : wtLang.tr("Turn off Liquid Glass everywhere?"),
+            isPresented: Binding(
+                get: { confirmAction != nil },
+                set: { if !$0 { confirmAction = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if confirmAction == .restore {
+                Button(wtLang.tr("Restore"), role: .destructive) {
+                    if let error = manager.restoreGlassEverywhere() {
+                        failure = error
+                    } else {
+                        scheduleRespringChoice()
+                    }
+                }
+            } else {
+                Button(wtLang.tr("Turn off"), role: .destructive) {
+                    if let error = manager.removeGlassEverywhere() {
+                        failure = error
+                    } else {
+                        scheduleRespringChoice()
+                    }
+                }
+            }
+            Button(wtLang.tr("Cancel"), role: .cancel) { confirmAction = nil }
+        } message: {
+            Text(confirmAction == .restore
+                 ? wtLang.tr("Puts the previous glass settings back. Respring or restart to apply.")
+                 : wtLang.tr("All glass effects, feature flags and Reduce Transparency will be written. Respring or restart to apply."))
+        }
         .alert(wtLang.tr("Notice"), isPresented: Binding(
             get: { failure != nil },
             set: { if !$0 { failure = nil } }
@@ -110,6 +201,15 @@ struct WTLiquidGlassView: View {
             Button(wtLang.tr("OK")) { failure = nil }
         } message: {
             Text(failure ?? "")
+        }
+    }
+
+    /// Closes the confirmation dialog first, then asks about the respring
+    /// once the dialog has gone.
+    private func scheduleRespringChoice() {
+        confirmAction = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            showRespringChoice = true
         }
     }
 }

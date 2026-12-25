@@ -216,5 +216,13 @@ enum LocalAIBrain {
             answer: "The app checks the exact iOS build at launch and only runs on the builds listed in License & Credits. If your build is not on the list, the Unsupported screen explains which ones are supported.",
             answerRu: "Приложение проверяет точную сборку iOS при запуске и работает только на сборках из списка в License & Credits. Если вашей сборки там нет, экран Unsupported покажет поддерживаемые."
         ),
+        LocalAIEntry(
+            id: 23,
+            question: "How do I turn off Liquid Glass everywhere?",
+            questionRu: "Как полностью отключить Liquid Glass?",
+            keywords: ["liquid glass", "glass", "solarium", "refraction", "стекл", "жидк", "прозрачност"],
+            answer: "Menu → Appearance → Liquid Glass. Tap Turn off Liquid Glass everywhere: it writes the glass flags, turns the Solarium feature flags off and switches on Reduce Transparency, so bars and panels become solid grey. Respring or restart to apply. Restore Liquid Glass puts the previous settings back.",
+            answerRu: "Меню → «Оформление» → Liquid Glass. Нажмите «Отключить Liquid Glass везде»: запишутся флаги стекла, отключатся feature-флаги Solarium и включится «Уменьшение прозрачности», так что панели станут сплошными серыми. Для применения сделайте respring или перезагрузку. «Вернуть Liquid Glass» возвращает прежние настройки."
+        ),
     ]
 }

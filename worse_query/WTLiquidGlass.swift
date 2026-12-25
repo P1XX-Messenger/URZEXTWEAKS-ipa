@@ -7,10 +7,22 @@ import Combine
 /// (`.GlobalPreferences.plist`), not in MobileGestalt. The app opens that
 /// file through the sandbox escape, edits the glass keys and writes it
 /// back — a respring shows the result.
+///
+/// "Total removal" goes further and writes every layer at once: the
+/// global glass flags, the Solarium feature flags in
+/// `FeatureFlags/Global.plist` and `FeatureFlags/Domain/SwiftUI.plist`,
+/// and Reduce Transparency in `com.apple.Accessibility.plist`, so bars
+/// and panels lose their refraction and fall back to solid grey on
+/// iOS 26 and iOS 27.
 final class LiquidGlassManager: ObservableObject {
     static let shared = LiquidGlassManager()
 
-    static let prefsPath = "/private/var/mobile/Library/Preferences/.GlobalPreferences.plist"
+    static let prefsDir = "/private/var/mobile/Library/Preferences"
+    static let prefsPath = prefsDir + "/.GlobalPreferences.plist"
+    static let accessibilityPath = prefsDir + "/com.apple.Accessibility.plist"
+    static let featureFlagsDir = prefsDir + "/FeatureFlags"
+    static let featureFlagsGlobalPath = featureFlagsDir + "/Global.plist"
+    static let featureFlagsSwiftUIPath = featureFlagsDir + "/Domain/SwiftUI.plist"
 
     struct Item: Identifiable {
         let id: String
@@ -21,6 +33,7 @@ final class LiquidGlassManager: ObservableObject {
     }
 
     static let items: [Item] = [
+        Item(id: "com.apple.SwiftUI.DisableSolarium", title: "Disable Liquid Glass in Apps", detail: "Turns Liquid Glass off in every SwiftUI app's navigation bars, tab bars and controls.", onValue: true),
         Item(id: "SolariumForceFallback", title: "Liquid Glass Fallback Material", detail: "iOS 26 only: falls back from Liquid Glass to the classic blur material.", onValue: true),
         Item(id: "SolariumDisableOuterRefraction", title: "Disable Outer Refraction", detail: "Stops the lens-like refraction around Liquid Glass controls.", onValue: true),
         Item(id: "SBDisableSpecularEverywhereUsingLSSAssertion", title: "Disable Specular Motion", detail: "Stops the moving edge highlights on glass surfaces.", onValue: true),
@@ -31,9 +44,55 @@ final class LiquidGlassManager: ObservableObject {
         Item(id: "com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck", title: "Force Liquid Glass on Old Apps", detail: "Makes apps built with older SDKs use the Liquid Glass controls too.", onValue: true),
     ]
 
+    /// A Solarium-related system feature flag. Wrapped flags are stored as
+    /// `{ Enabled = false }`; the plain ones (Photos' Lemonade) as a bool.
+    struct FeatureFlag {
+        let group: String
+        let name: String
+        let wrapped: Bool
+    }
+
+    /// Flags and values written into `.GlobalPreferences.plist` for total
+    /// removal. A `nil` value removes the key (it turns glass on).
+    static let totalGlobalKeys: [(key: String, value: Bool?)] = [
+        ("com.apple.SwiftUI.DisableSolarium", true),
+        ("SolariumForceFallback", true),
+        ("SolariumDisableOuterRefraction", true),
+        ("SBDisableSpecularEverywhereUsingLSSAssertion", true),
+        ("SolariumAllowHDR", false),
+        ("SBDisableGlassDock", true),
+        ("SBDisallowGlassTime", true),
+        ("SBDisallowGlassButtons", true),
+        ("com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck", nil),
+        ("UIDesignRequiresCompatibility", true),
+    ]
+
+    /// The feature flags turned off for total removal — the same set the
+    /// app's generated FeatureFlags/Global.plist disables.
+    static let featureFlags: [FeatureFlag] = [
+        FeatureFlag(group: "AppleMediaServices", name: "Solarium", wrapped: true),
+        FeatureFlag(group: "Contacts", name: "avatar_editor_swiftui", wrapped: true),
+        FeatureFlag(group: "Contacts", name: "avatar_swiftui", wrapped: true),
+        FeatureFlag(group: "Contacts", name: "contact_card_swiftui", wrapped: true),
+        FeatureFlag(group: "DocumentCamera", name: "CaptureLiquidGlass", wrapped: true),
+        FeatureFlag(group: "IconServices", name: "EnhancedGlass", wrapped: true),
+        FeatureFlag(group: "IconServices", name: "SolariumCornerRadius", wrapped: true),
+        FeatureFlag(group: "Mail", name: "SolariumSearch", wrapped: true),
+        FeatureFlag(group: "Photos", name: "Lemonade", wrapped: false),
+        FeatureFlag(group: "Photos", name: "SolariumGridMagicPocket", wrapped: true),
+        FeatureFlag(group: "PreferencesFramework", name: "ForcedRetailKioskMode", wrapped: true),
+        FeatureFlag(group: "Sharing", name: "ShareSheetSolarium", wrapped: true),
+        FeatureFlag(group: "SpringBoard", name: "SolariumElasticHUD", wrapped: true),
+        FeatureFlag(group: "SpringBoard", name: "SwiftUITimeAnimation", wrapped: true),
+        FeatureFlag(group: "SwiftUI", name: "Solarium", wrapped: true),
+    ]
+
+    static let reduceTransparencyKey = "ReduceTransparencyEnabled"
+
     @Published var states: [String: Bool] = [:]
     @Published var isReady = false
     @Published var dirty = false
+    @Published var totalApplied = false
     @Published var note = ""
 
     private var dict: NSMutableDictionary?
@@ -48,26 +107,28 @@ final class LiquidGlassManager: ObservableObject {
             return
         }
         defer { releaseExtension(handle) }
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: Self.prefsPath)),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [.mutableContainersAndLeaves], format: nil) as? NSMutableDictionary else {
+        guard let plist = Self.readPlist(atPath: Self.prefsPath) else {
             note = "The global preferences file could not be read."
             return
         }
         dict = plist
+        refreshStates(from: plist)
+        dirty = false
+        note = "Ready."
+    }
+
+    private func refreshStates(from plist: NSDictionary) {
         var loaded: [String: Bool] = [:]
         for item in Self.items {
-            if let flag = plist[item.id] as? Bool {
+            if let flag = Self.boolValue(plist.object(forKey: item.id)) {
                 loaded[item.id] = flag == item.onValue
-            } else if let number = plist[item.id] as? NSNumber {
-                loaded[item.id] = number.boolValue == item.onValue
             } else {
                 loaded[item.id] = false
             }
         }
         states = loaded
-        dirty = false
+        totalApplied = Self.boolValue(plist.object(forKey: "com.apple.SwiftUI.DisableSolarium")) == true
         isReady = true
-        note = "Ready."
     }
 
     func set(_ item: Item, on: Bool) {
@@ -91,23 +152,407 @@ final class LiquidGlassManager: ObservableObject {
             return note
         }
         defer { releaseExtension(handle) }
-        guard let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
+        guard let data = Self.serialize(dict) else {
             note = "The preferences could not be serialized."
             return note
         }
-        do {
-            try data.write(to: URL(fileURLWithPath: Self.prefsPath), options: [])
-        } catch {
-            print("[LiquidGlass] write failed: \(error)")
+        switch Self.write(data, toPath: Self.prefsPath) {
+        case .ok:
+            break
+        case .failed:
             note = "The preference file could not be written."
             return note
-        }
-        guard let readback = try? Data(contentsOf: URL(fileURLWithPath: Self.prefsPath)), readback == data else {
+        case .unverified:
             note = "The write could not be verified."
             return note
         }
+        refreshStates(from: dict)
         dirty = false
         note = "Saved — respring to apply."
         return nil
+    }
+
+    // MARK: Total removal
+
+    /// Applies every glass-off setting at once: the global glass flags,
+    /// the Solarium feature flags and Reduce Transparency. Returns nil on
+    /// success, or the reason it failed.
+    @discardableResult
+    func removeGlassEverywhere() -> String? {
+        let handle = consumeExtension(Self.prefsDir)
+        guard handle > 0 else {
+            note = "The sandbox escape could not open the preferences folder."
+            return note
+        }
+        defer { releaseExtension(handle) }
+
+        let fm = FileManager.default
+        guard let global = Self.readPlist(atPath: Self.prefsPath) else {
+            note = "The global preferences file could not be read."
+            return note
+        }
+
+        let accessibilityExists = fm.fileExists(atPath: Self.accessibilityPath)
+        let accessibility: NSMutableDictionary
+        if accessibilityExists {
+            guard let existing = Self.readPlist(atPath: Self.accessibilityPath) else {
+                note = "The accessibility preferences file could not be read."
+                return note
+            }
+            accessibility = existing
+        } else {
+            accessibility = NSMutableDictionary()
+        }
+
+        let ffGlobalExists = fm.fileExists(atPath: Self.featureFlagsGlobalPath)
+        let ffGlobal: NSMutableDictionary
+        if ffGlobalExists {
+            guard let existing = Self.readPlist(atPath: Self.featureFlagsGlobalPath) else {
+                note = "The feature flag preferences file could not be read."
+                return note
+            }
+            ffGlobal = existing
+        } else {
+            ffGlobal = NSMutableDictionary()
+        }
+
+        let swiftUIExists = fm.fileExists(atPath: Self.featureFlagsSwiftUIPath)
+        let domainSwiftUI: NSMutableDictionary
+        if swiftUIExists {
+            guard let existing = Self.readPlist(atPath: Self.featureFlagsSwiftUIPath) else {
+                note = "The feature flag preferences file could not be read."
+                return note
+            }
+            domainSwiftUI = existing
+        } else {
+            domainSwiftUI = NSMutableDictionary()
+        }
+
+        // Keep the originals once, so Restore puts everything back.
+        if !fm.fileExists(atPath: Self.backupURL.path) {
+            Self.saveBackup(
+                global: global,
+                accessibility: accessibility,
+                featureFlagsGlobalData: ffGlobalExists ? Self.readData(Self.featureFlagsGlobalPath) : nil,
+                featureFlagsSwiftUIData: swiftUIExists ? Self.readData(Self.featureFlagsSwiftUIPath) : nil
+            )
+        }
+
+        for (key, value) in Self.totalGlobalKeys {
+            if let value {
+                global[key] = value
+            } else {
+                global.removeObject(forKey: key)
+            }
+        }
+        accessibility[Self.reduceTransparencyKey] = true
+
+        for flag in Self.featureFlags {
+            Self.set(flag, enabled: false, in: ffGlobal)
+        }
+        if let existing = domainSwiftUI.object(forKey: "Solarium") as? NSMutableDictionary {
+            existing["Enabled"] = false
+        } else {
+            let solarium = NSMutableDictionary()
+            solarium["Enabled"] = false
+            domainSwiftUI["Solarium"] = solarium
+        }
+
+        do {
+            try fm.createDirectory(atPath: Self.featureFlagsDir + "/Domain", withIntermediateDirectories: true)
+        } catch {
+            print("[LiquidGlass] feature flags folder failed: \(error)")
+            note = "The feature flags folder could not be created."
+            return note
+        }
+
+        guard let ffGlobalData = Self.serialize(ffGlobal),
+              let swiftUIData = Self.serialize(domainSwiftUI),
+              let accData = Self.serialize(accessibility),
+              let globalData = Self.serialize(global) else {
+            note = "The preferences could not be serialized."
+            return note
+        }
+
+        for (data, path) in [(ffGlobalData, Self.featureFlagsGlobalPath),
+                             (swiftUIData, Self.featureFlagsSwiftUIPath),
+                             (accData, Self.accessibilityPath),
+                             (globalData, Self.prefsPath)] {
+            switch Self.write(data, toPath: path) {
+            case .ok:
+                continue
+            case .failed:
+                note = "The preference file could not be written."
+                return note
+            case .unverified:
+                note = "The write could not be verified."
+                return note
+            }
+        }
+
+        dict = global
+        refreshStates(from: global)
+        dirty = false
+        note = "Saved — respring to apply."
+        return nil
+    }
+
+    /// Puts the settings from before total removal back (the saved
+    /// originals), or removes the overrides when there is no backup.
+    @discardableResult
+    func restoreGlassEverywhere() -> String? {
+        let handle = consumeExtension(Self.prefsDir)
+        guard handle > 0 else {
+            note = "The sandbox escape could not open the preferences folder."
+            return note
+        }
+        defer { releaseExtension(handle) }
+
+        let fm = FileManager.default
+        guard let global = Self.readPlist(atPath: Self.prefsPath) else {
+            note = "The global preferences file could not be read."
+            return note
+        }
+        let backup = Self.readBackup()
+
+        var accessibility: NSMutableDictionary?
+        if fm.fileExists(atPath: Self.accessibilityPath) {
+            guard let existing = Self.readPlist(atPath: Self.accessibilityPath) else {
+                note = "The accessibility preferences file could not be read."
+                return note
+            }
+            accessibility = existing
+        } else if backup != nil {
+            accessibility = NSMutableDictionary()
+        }
+        var accessibilityChanged = false
+
+        if let backup {
+            if let savedGlobal = backup["global"] as? [String: Any] {
+                for (key, raw) in savedGlobal {
+                    if let entry = raw as? [String: Any] {
+                        Self.restore(key: key, entry: entry, in: global)
+                    }
+                }
+            }
+            if let savedAcc = backup["accessibility"] as? [String: Any],
+               let entry = savedAcc[Self.reduceTransparencyKey] as? [String: Any] {
+                let acc = accessibility ?? NSMutableDictionary()
+                Self.restore(key: Self.reduceTransparencyKey, entry: entry, in: acc)
+                accessibility = acc
+                accessibilityChanged = true
+            }
+        } else {
+            for (key, _) in Self.totalGlobalKeys {
+                global.removeObject(forKey: key)
+            }
+            if let acc = accessibility, acc.object(forKey: Self.reduceTransparencyKey) != nil {
+                acc.removeObject(forKey: Self.reduceTransparencyKey)
+                accessibilityChanged = true
+            }
+        }
+
+        guard let globalData = Self.serialize(global) else {
+            note = "The preferences could not be serialized."
+            return note
+        }
+
+        // Feature flag files: the original bytes back from the backup, or
+        // removed when there is no backup (the overrides were ours).
+        let ffGlobalData: Data?
+        let swiftUIData: Data?
+        if let backup {
+            ffGlobalData = Self.backupFileData(backup["featureFlagsGlobal"])
+            swiftUIData = Self.backupFileData(backup["featureFlagsSwiftUI"])
+        } else {
+            ffGlobalData = nil
+            swiftUIData = nil
+        }
+        for (data, path) in [(ffGlobalData, Self.featureFlagsGlobalPath),
+                             (swiftUIData, Self.featureFlagsSwiftUIPath)] {
+            if let data {
+                switch Self.write(data, toPath: path) {
+                case .ok:
+                    break
+                case .failed:
+                    note = "The preference file could not be written."
+                    return note
+                case .unverified:
+                    note = "The write could not be verified."
+                    return note
+                }
+            } else if fm.fileExists(atPath: path) {
+                do {
+                    try fm.removeItem(atPath: path)
+                } catch {
+                    print("[LiquidGlass] remove failed for \(path): \(error)")
+                    note = "The preference file could not be written."
+                    return note
+                }
+            }
+        }
+
+        if accessibilityChanged, let acc = accessibility, let accData = Self.serialize(acc) {
+            switch Self.write(accData, toPath: Self.accessibilityPath) {
+            case .ok:
+                break
+            case .failed:
+                note = "The preference file could not be written."
+                return note
+            case .unverified:
+                note = "The write could not be verified."
+                return note
+            }
+        }
+
+        switch Self.write(globalData, toPath: Self.prefsPath) {
+        case .ok:
+            break
+        case .failed:
+            note = "The preference file could not be written."
+            return note
+        case .unverified:
+            note = "The write could not be verified."
+            return note
+        }
+
+        dict = global
+        refreshStates(from: global)
+        dirty = false
+        if backup != nil {
+            try? fm.removeItem(at: Self.backupURL.path)
+        }
+        note = "Saved — respring to apply."
+        return nil
+    }
+
+    // MARK: Backup of the original settings
+
+    private static var backupURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("LiquidGlassBackup.plist")
+    }
+
+    /// Saves the value of every key total removal touches, plus the bytes
+    /// of the feature flag files (when they exist), so Restore can undo it.
+    private static func saveBackup(global: NSDictionary,
+                                   accessibility: NSDictionary,
+                                   featureFlagsGlobalData: Data?,
+                                   featureFlagsSwiftUIData: Data?) {
+        func entry(_ raw: Any?) -> [String: Any] {
+            if let raw { return ["had": true, "value": raw] }
+            return ["had": false]
+        }
+        func fileEntry(_ data: Data?) -> [String: Any] {
+            if let data { return ["had": true, "value": data] }
+            return ["had": false]
+        }
+        var globalSaved: [String: Any] = [:]
+        for (key, _) in totalGlobalKeys {
+            globalSaved[key] = entry(global.object(forKey: key))
+        }
+        let backup: [String: Any] = [
+            "global": globalSaved,
+            "accessibility": [reduceTransparencyKey: entry(accessibility.object(forKey: reduceTransparencyKey))],
+            "featureFlagsGlobal": fileEntry(featureFlagsGlobalData),
+            "featureFlagsSwiftUI": fileEntry(featureFlagsSwiftUIData),
+        ]
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: backup, format: .binary, options: 0) else {
+            print("[LiquidGlass] backup serialization failed")
+            return
+        }
+        do {
+            try data.write(to: backupURL, options: [])
+            print("[LiquidGlass] original settings backed up")
+        } catch {
+            print("[LiquidGlass] backup write failed: \(error)")
+        }
+    }
+
+    private static func readBackup() -> [String: Any]? {
+        guard let data = try? Data(contentsOf: backupURL),
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+            return nil
+        }
+        return plist
+    }
+
+    private static func restore(key: String, entry: [String: Any], in dict: NSMutableDictionary) {
+        if (entry["had"] as? Bool) == true, let value = entry["value"] {
+            dict[key] = value
+        } else {
+            dict.removeObject(forKey: key)
+        }
+    }
+
+    private static func backupFileData(_ raw: Any?) -> Data? {
+        guard let entry = raw as? [String: Any], (entry["had"] as? Bool) == true else { return nil }
+        return entry["value"] as? Data
+    }
+
+    // MARK: Feature flags
+
+    private static func set(_ flag: FeatureFlag, enabled: Bool, in dict: NSMutableDictionary) {
+        let group: NSMutableDictionary
+        if let existing = dict.object(forKey: flag.group) as? NSMutableDictionary {
+            group = existing
+        } else {
+            group = NSMutableDictionary()
+        }
+        if flag.wrapped {
+            let entry: NSMutableDictionary
+            if let existing = group.object(forKey: flag.name) as? NSMutableDictionary {
+                entry = existing
+            } else {
+                entry = NSMutableDictionary()
+            }
+            entry["Enabled"] = enabled
+            group[flag.name] = entry
+        } else {
+            group[flag.name] = enabled
+        }
+        dict[flag.group] = group
+    }
+
+    // MARK: Plist helpers
+
+    private static func boolValue(_ raw: Any?) -> Bool? {
+        if let flag = raw as? Bool { return flag }
+        if let number = raw as? NSNumber { return number.boolValue }
+        return nil
+    }
+
+    private static func readPlist(atPath path: String) -> NSMutableDictionary? {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        let plist = try? PropertyListSerialization.propertyList(from: data, options: [.mutableContainersAndLeaves], format: nil)
+        return plist as? NSMutableDictionary
+    }
+
+    private static func readData(_ path: String) -> Data? {
+        try? Data(contentsOf: URL(fileURLWithPath: path))
+    }
+
+    private static func serialize(_ dict: NSDictionary) -> Data? {
+        try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+    }
+
+    private enum WriteResult {
+        case ok, failed, unverified
+    }
+
+    private static func write(_ data: Data, toPath path: String) -> WriteResult {
+        do {
+            try data.write(to: URL(fileURLWithPath: path), options: [])
+        } catch {
+            print("[LiquidGlass] write failed for \(path): \(error)")
+            return .failed
+        }
+        guard let readback = try? Data(contentsOf: URL(fileURLWithPath: path)), readback == data else {
+            print("[LiquidGlass] readback mismatch for \(path)")
+            return .unverified
+        }
+        return .ok
     }
 }
