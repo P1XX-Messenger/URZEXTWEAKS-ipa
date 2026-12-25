@@ -240,5 +240,29 @@ enum LocalAIBrain {
             answer: "Menu → SpringBoard & Status Bar → SpringBoard Tweaks. There are switches for the build number in the status bar, numeric signal strength, low-battery alerts, breadcrumbs, parallax, icon fly-in, the Clock icon second hand, Metal HUD and Accessory Developer Mode. Each writes its flag to the global preferences — tap Apply and respring.",
             answerRu: "Меню → «SpringBoard и строка состояния» → «Твики SpringBoard». Там переключатели: номер сборки в строке состояния, цифровой уровень сигнала, предупреждения о низком заряде, ссылка «назад», параллакс, влёт иконок, секундная стрелка на иконке часов, Metal HUD и режим разработчика для аксессуаров. Каждый пишет свой флаг в глобальные настройки — нажмите «Применить» и сделайте respring."
         ),
+        LocalAIEntry(
+            id: 26,
+            question: "How do I change the screen resolution?",
+            questionRu: "Как изменить разрешение экрана?",
+            keywords: ["resolution", "canvas", "screen size", "разрешени", "масштаб"],
+            answer: "Menu → System tweaks → Custom Resolution. Pick a preset (85–110%) or enter a width and height, tap Apply and respring. It writes canvas_width and canvas_height into com.apple.iokit.IOMobileGraphicsFamily.plist; Restore Default puts the native canvas back.",
+            answerRu: "Меню → «Системные твики» → «Своё разрешение». Выберите пресет (85–110%) или введите ширину и высоту, нажмите «Применить» и сделайте respring. Приложение пишет canvas_width и canvas_height в com.apple.iokit.IOMobileGraphicsFamily.plist; «Вернуть по умолчанию» возвращает родной холст."
+        ),
+        LocalAIEntry(
+            id: 27,
+            question: "How do I save battery by disabling daemons?",
+            questionRu: "Как сэкономить батарею, отключив демонов?",
+            keywords: ["daemon", "daemons", "optimizer", "демон", "батаре", "эконом"],
+            answer: "Menu → System tweaks → Daemons / Battery Optimizer. Search or scroll the daemon list, tick what you want to disable (Suggested picks safe analytics and diagnostics daemons), then apply through partial restore. It writes disabled.plist together with Thermal and OTA. Restart the iPhone afterwards.",
+            answerRu: "Меню → «Системные твики» → «Демоны / оптимизация батареи». Найдите или пролистайте список демонов, отметьте нужные («Рекомендуемые» выбирает безопасные аналитику и диагностику) и примените через partial restore. Выбор пишется в disabled.plist вместе с Thermal и OTA. После — перезагрузка iPhone."
+        ),
+        LocalAIEntry(
+            id: 28,
+            question: "How do I bring the Dynamic Island back?",
+            questionRu: "Как вернуть Dynamic Island?",
+            keywords: ["dynamic island", "enable dynamic", "thermal backup", "динамик", "остров", "вернуть"],
+            answer: "Menu → System tweaks → Enable Dynamic Island (partial restore). It sets SBSuppressDynamicIslandCompletely to false, so the island comes back after Disable Dynamic Island. If you reinstalled the app, import your Thermal backup file in the Disable Thermal page first.",
+            answerRu: "Меню → «Системные твики» → «Включить Dynamic Island» (partial restore). Ставит SBSuppressDynamicIslandCompletely в false, и остров возвращается после «Отключить Dynamic Island». Если переустанавливали приложение, сначала импортируйте файл бэкапа Thermal на странице «Отключить Thermal»."
+        ),
     ]
 }

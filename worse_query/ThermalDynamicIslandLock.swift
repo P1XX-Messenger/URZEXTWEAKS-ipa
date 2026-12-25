@@ -239,4 +239,68 @@ enum ThermalBackupStore {
         guard let data = try? Data(contentsOf: blobURL) else { return .failed }
         return .found(data)
     }
+
+    /// Zips the saved thermal backup (metadata + plist) so it can be kept
+    /// as a file after a revoke or reinstall (v10.0).
+    static func exportZip() -> URL? {
+        guard hasBackup else { return nil }
+        let fm = FileManager.default
+        let out = fm.temporaryDirectory.appendingPathComponent("ThermalBackup.zip")
+        try? fm.removeItem(at: out)
+        let writer = WTStoredZipWriter(url: out)
+        guard writer.open() else { return nil }
+        var ok = true
+        if fm.fileExists(atPath: metadataURL.path),
+           !writer.addFile(name: "ThermalBackup.json", path: metadataURL.path) {
+            ok = false
+        }
+        if fm.fileExists(atPath: plistURL.path),
+           !writer.addFile(name: "disabled.plist", path: plistURL.path) {
+            ok = false
+        }
+        writer.close(success: ok)
+        guard ok else {
+            try? fm.removeItem(at: out)
+            return nil
+        }
+        return out
+    }
+
+    /// Restores a thermal backup exported earlier (after a revoke or
+    /// reinstall), so Enable Thermal can work again (v10.0).
+    static func importZip(from url: URL) -> Result<Metadata, MessageError> {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else {
+            return .failure(MessageError(message: "Could not read this file."))
+        }
+        let entries: [String: Data]
+        switch DeployManager.zipEntries(from: data) {
+        case .success(let dict):
+            entries = dict
+        case .failure(let error):
+            return .failure(MessageError(message: error.message))
+        }
+        func entry(_ leaf: String) -> Data? {
+            if let direct = entries[leaf] { return direct }
+            return entries.first { $0.key.hasSuffix("/" + leaf) }?.value
+        }
+        guard let metaData = entry("ThermalBackup.json"),
+              let meta = try? JSONDecoder().decode(Metadata.self, from: metaData) else {
+            return .failure(MessageError(message: "That file is not a Thermal backup — ThermalBackup.json is missing from it."))
+        }
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
+            try metaData.write(to: metadataURL, options: .atomic)
+            if let plist = entry("disabled.plist") {
+                try plist.write(to: plistURL, options: .atomic)
+            } else {
+                try? fm.removeItem(at: plistURL)
+            }
+        } catch {
+            return .failure(MessageError(message: "Could not restore the thermal backup (\(error.localizedDescription))."))
+        }
+        return .success(meta)
+    }
 }

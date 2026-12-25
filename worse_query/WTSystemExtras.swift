@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 // MARK: - Shared writer for the .GlobalPreferences extras (v9.0 – v11.0)
 
@@ -245,6 +246,153 @@ final class SpringBoardPrefsManager: ObservableObject {
         }
         dirty = false
         note = "Saved — respring to apply."
+        return nil
+    }
+}
+
+// MARK: - Custom Resolution (v9.0)
+
+/// Changes the display canvas by editing
+/// `com.apple.iokit.IOMobileGraphicsFamily.plist` (canvas_width /
+/// canvas_height) through the sandbox escape. The first original values are
+/// remembered, so Restore Default always puts the native canvas back.
+/// A respring or a restart applies the change.
+final class ResolutionManager: ObservableObject {
+    static let shared = ResolutionManager()
+
+    static let path = WTGlobalPrefsIO.prefsDir + "/com.apple.iokit.IOMobileGraphicsFamily.plist"
+    static let widthKey = "canvas_width"
+    static let heightKey = "canvas_height"
+    static let originalWidthKey = "wt.resolution.originalWidth"
+    static let originalHeightKey = "wt.resolution.originalHeight"
+
+    struct Preset: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+        let scale: Double
+    }
+
+    static let presets: [Preset] = [
+        Preset(id: "more", title: "More space (85%)", detail: "fits more on the screen — the whole UI gets smaller.", scale: 0.85),
+        Preset(id: "compact", title: "Compact (92%)", detail: "a little more room, slightly smaller UI.", scale: 0.92),
+        Preset(id: "default", title: "Default (100%)", detail: "the native canvas of this iPhone.", scale: 1.0),
+        Preset(id: "large", title: "Larger (110%)", detail: "bigger UI, less on the screen.", scale: 1.10),
+    ]
+
+    @Published var currentWidth = 0
+    @Published var currentHeight = 0
+    @Published var nativeWidth = 0
+    @Published var nativeHeight = 0
+    @Published var isReady = false
+    @Published var note = ""
+
+    private init() {}
+
+    func load() {
+        isReady = false
+        let screen = UIScreen.main
+        nativeWidth = max(1, Int(screen.nativeBounds.width.rounded()))
+        nativeHeight = max(1, Int(screen.nativeBounds.height.rounded()))
+        guard let handle = Self.openGrant() else {
+            note = "The sandbox escape could not open the preferences folder."
+            return
+        }
+        defer { releaseExtension(handle) }
+        let dict = WTGlobalPrefsIO.readWithGrant(path: Self.path)
+        let width = (dict?.object(forKey: Self.widthKey) as? NSNumber)?.intValue ?? nativeWidth
+        let height = (dict?.object(forKey: Self.heightKey) as? NSNumber)?.intValue ?? nativeHeight
+        currentWidth = width > 0 ? width : nativeWidth
+        currentHeight = height > 0 ? height : nativeHeight
+        isReady = true
+        note = "Ready."
+    }
+
+    /// Canvas size for a preset scale, rounded up to an even number.
+    func presetSize(_ preset: Preset) -> (width: Int, height: Int) {
+        func even(_ value: Double) -> Int {
+            let rounded = Int(value.rounded())
+            return rounded % 2 == 0 ? rounded : rounded + 1
+        }
+        return (even(Double(nativeWidth) * preset.scale), even(Double(nativeHeight) * preset.scale))
+    }
+
+    /// Writes the canvas size. Returns nil on success, or the reason it failed.
+    @discardableResult
+    func apply(width: Int, height: Int) -> String? {
+        guard width > 0, height > 0 else {
+            note = "Enter a width and a height."
+            return note
+        }
+        guard let handle = Self.openGrant() else {
+            note = "The sandbox escape could not open the preferences folder."
+            return note
+        }
+        defer { releaseExtension(handle) }
+        if UserDefaults.standard.integer(forKey: Self.originalWidthKey) == 0 {
+            UserDefaults.standard.set(nativeWidth, forKey: Self.originalWidthKey)
+            UserDefaults.standard.set(nativeHeight, forKey: Self.originalHeightKey)
+        }
+        let dict = WTGlobalPrefsIO.readWithGrant(path: Self.path) ?? NSMutableDictionary()
+        dict[Self.widthKey] = width
+        dict[Self.heightKey] = height
+        if let error = Self.write(dict) {
+            note = error
+            return error
+        }
+        currentWidth = width
+        currentHeight = height
+        note = "Saved — respring to apply."
+        return nil
+    }
+
+    /// Puts the original (native) canvas back. Returns nil on success.
+    @discardableResult
+    func restoreDefault() -> String? {
+        let savedWidth = UserDefaults.standard.integer(forKey: Self.originalWidthKey)
+        let savedHeight = UserDefaults.standard.integer(forKey: Self.originalHeightKey)
+        let width = savedWidth > 0 ? savedWidth : nativeWidth
+        let height = savedHeight > 0 ? savedHeight : nativeHeight
+        guard let handle = Self.openGrant() else {
+            note = "The sandbox escape could not open the preferences folder."
+            return note
+        }
+        defer { releaseExtension(handle) }
+        let dict = WTGlobalPrefsIO.readWithGrant(path: Self.path) ?? NSMutableDictionary()
+        dict[Self.widthKey] = width
+        dict[Self.heightKey] = height
+        if let error = Self.write(dict) {
+            note = error
+            return error
+        }
+        currentWidth = width
+        currentHeight = height
+        note = "Saved — respring to apply."
+        return nil
+    }
+
+    /// A grant on the file when it exists, else on the folder that will hold it.
+    private static func openGrant() -> Int64? {
+        let fileHandle = consumeExtension(path)
+        if fileHandle > 0 { return fileHandle }
+        let dirHandle = consumeExtension(WTGlobalPrefsIO.prefsDir)
+        if dirHandle > 0 { return dirHandle }
+        return nil
+    }
+
+    private static func write(_ dict: NSMutableDictionary) -> String? {
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
+            return "The preferences could not be serialized."
+        }
+        do {
+            try data.write(to: URL(fileURLWithPath: path), options: [])
+        } catch {
+            print("[Resolution] write failed: \(error)")
+            return "The preference file could not be written."
+        }
+        guard let readback = try? Data(contentsOf: URL(fileURLWithPath: path)), readback == data else {
+            return "The write could not be verified."
+        }
         return nil
     }
 }

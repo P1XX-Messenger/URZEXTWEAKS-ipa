@@ -75,10 +75,10 @@ enum SupportInfo {
         SupportedRelease(version: "iOS 27.2", build: "24B119", notes: "Final Release", releaseDate: "October 26, 2026"),
         SupportedRelease(version: "iOS 27.2.1", build: "24B156", notes: "Bug Fix Patch", releaseDate: ""),
         SupportedRelease(version: "iOS 27.3 Beta 1", build: "24C5037i", notes: "Developer + Public Beta", releaseDate: "November 3, 2026"),
-        SupportedRelease(version: "iOS 27.3 Beta 2", build: "24C5049d", notes: "Developer Beta 2", releaseDate: "", partial: true),
-        SupportedRelease(version: "iOS 27.3 Beta 3", build: "24C5049f", notes: "Developer Beta 3", releaseDate: "", partial: true),
-        SupportedRelease(version: "iOS 27.3 RC", build: "24C5058a", notes: "Release Candidate", releaseDate: "", partial: true),
-        SupportedRelease(version: "iOS 27.3 RC", build: "24C65", notes: "Release Candidate", releaseDate: "", partial: true),
+        SupportedRelease(version: "iOS 27.3 Beta 2", build: "24C5049d", notes: "Developer Beta 2", releaseDate: ""),
+        SupportedRelease(version: "iOS 27.3 Beta 3", build: "24C5049f", notes: "Developer Beta 3", releaseDate: ""),
+        SupportedRelease(version: "iOS 27.3 RC", build: "24C5058a", notes: "Release Candidate", releaseDate: ""),
+        SupportedRelease(version: "iOS 27.3 RC", build: "24C65", notes: "Release Candidate", releaseDate: ""),
     ]
 
     /// The device's marketing iOS version, e.g. "27.0.1".
@@ -102,7 +102,9 @@ enum SupportInfo {
         }
         guard !deviceBuild.isEmpty,
               compareBuilds(deviceBuild, "21A5248v") != .orderedAscending,
-              compareBuilds(deviceBuild, "24C65") != .orderedDescending else {
+              compareBuilds(deviceBuild, "24C65") != .orderedDescending
+                || deviceBuild.hasPrefix("24D")
+                || deviceBuild.hasPrefix("24E") else {
             return nil
         }
         return SupportedRelease(
@@ -134,8 +136,9 @@ enum SupportInfo {
         let build = deviceBuild
         guard !build.isEmpty else { return false }
         if compareBuilds(build, "24A5355q") == .orderedAscending { return false }
-        if compareBuilds(build, "24C5037i") == .orderedDescending { return false }
-        return true
+        // v11.0: the Tweaks menu works on iOS 27.3 beta 2+ and 27.4 as well.
+        return build.hasPrefix("24A") || build.hasPrefix("24B") || build.hasPrefix("24C")
+            || build.hasPrefix("24D") || build.hasPrefix("24E")
     }
 
     /// "iOS 27.0.1 (24A446)" — for status lines and the

@@ -326,8 +326,20 @@ struct SandboxView: View {
                             DisableDynamicIslandView()
                         }
                         Divider().padding(.leading, 14)
+                        highRiskUtilityRow(lang.tr("Enable Dynamic Island"), systemImage: "arrow.uturn.backward", subtitle: lang.tr("Bring the Dynamic Island back.")) {
+                            EnableDynamicIslandView()
+                        }
+                        Divider().padding(.leading, 14)
                         highRiskUtilityRow(lang.tr("Disable OTA"), systemImage: "arrow.down.circle", subtitle: lang.tr("Stop iOS software-update prompts.")) {
                             DisableOTAView()
+                        }
+                        Divider().padding(.leading, 14)
+                        highRiskUtilityRow(lang.tr("Custom Resolution"), systemImage: "rectangle.dashed", subtitle: lang.tr("Change the display canvas size.")) {
+                            WTResolutionView()
+                        }
+                        Divider().padding(.leading, 14)
+                        highRiskUtilityRow(lang.tr("Daemons / Battery Optimizer"), systemImage: "battery.100", subtitle: lang.tr("Pick background daemons to disable for better battery life.")) {
+                            WTBatteryOptimizerView()
                         }
                     }
                 }

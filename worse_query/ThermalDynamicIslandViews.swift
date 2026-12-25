@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Disable Thermal / Enable Thermal / Disable Dynamic Island menus
 
@@ -93,6 +94,8 @@ struct ThermalDILockBoxesView: View {
     @State private var showPhotoBackup = false
     @State private var isCapturingThermal = false
     @State private var thermalMessage: String?
+    @State private var shareZipURL: URL?
+    @State private var showThermalImporter = false
 
     var body: some View {
         WTSectionCard {
@@ -134,6 +137,49 @@ struct ThermalDILockBoxesView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                 }
+                Divider().padding(.leading, 14)
+                if let shareZipURL {
+                    ShareLink(item: shareZipURL) {
+                        Label(wtLang.tr("Share Thermal Backup"), systemImage: "square.and.arrow.up")
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider().padding(.leading, 14)
+                } else {
+                    Button {
+                        SoundEffects.playTap()
+                        shareZipURL = ThermalBackupStore.exportZip()
+                        if shareZipURL == nil {
+                            thermalMessage = wtLang.tr("Could not create the Thermal backup file.")
+                        }
+                    } label: {
+                        Label(wtLang.tr("Create Thermal Backup File"), systemImage: "square.and.arrow.up")
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!ThermalDILock.thermalBackupDone)
+                    Divider().padding(.leading, 14)
+                }
+                Button {
+                    SoundEffects.playTap()
+                    showThermalImporter = true
+                } label: {
+                    Label(wtLang.tr("Import Thermal Backup…"), systemImage: "square.and.arrow.down")
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 Text(wtLang.tr("Thermal backup saves your current thermal state so Enable Thermal can restore it later."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -145,6 +191,21 @@ struct ThermalDILockBoxesView: View {
         .sheet(isPresented: $showPhotoBackup) {
             PhotoBackupView()
                 .onDisappear { lockStore.refresh() }
+        }
+        .fileImporter(isPresented: $showThermalImporter, allowedContentTypes: [.zip], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                switch ThermalBackupStore.importZip(from: url) {
+                case .success:
+                    thermalMessage = wtLang.tr("Thermal backup imported.")
+                    lockStore.refresh()
+                case .failure(let error):
+                    thermalMessage = error.message
+                }
+            case .failure(let error):
+                thermalMessage = error.localizedDescription
+            }
         }
         .disabled(isCapturingThermal)
     }
@@ -447,5 +508,30 @@ struct DisableDynamicIslandView: View {
         .navigationTitle(wtLang.tr("Disable Dynamic Island"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { lockStore.refresh() }
+    }
+}
+
+// MARK: - Enable Dynamic Island menu (v10.5)
+
+struct EnableDynamicIslandView: View {
+    @EnvironmentObject private var wtLang: WTLangStore
+
+    var body: some View {
+        WTGlassPage {
+            ThermalDIWarningCard(extraCaveats: [
+                wtLang.tr("Enable Dynamic Island turns the Dynamic Island back on after it was disabled."),
+            ])
+            .wtMenuTopDropIn()
+
+            WTSectionCard {
+                PartialRestoreApplySection(
+                    makeWSFeature: { WSEnableDynamicIslandFeature() }
+                )
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
+        }
+        .navigationTitle(wtLang.tr("Enable Dynamic Island"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

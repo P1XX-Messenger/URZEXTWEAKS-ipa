@@ -176,7 +176,8 @@ struct WSDisableThermalFeature: WSFeature {
     }
 
     func payloads(currentFiles: [String: Data], ios27: Bool) throws -> [WSTweakPayload] {
-        let dict = WSDaemonState.disabledPlist(thermal: true, ota: WSDaemonState.otaOn)
+        let dict = WSDaemonState.disabledPlist(thermal: true, ota: WSDaemonState.otaOn,
+                                               extra: WSDaemonState.batteryOn ? WSDaemonState.batterySelection : [])
         return [WSTweakPayload(
             domain: WSThermalFeature.domain,
             relativePath: WSThermalFeature.relativePath,
@@ -202,7 +203,8 @@ struct WSEnableThermalFeature: WSFeature {
     }
 
     func payloads(currentFiles: [String: Data], ios27: Bool) throws -> [WSTweakPayload] {
-        let dict = WSDaemonState.disabledPlist(thermal: false, ota: WSDaemonState.otaOn)
+        let dict = WSDaemonState.disabledPlist(thermal: false, ota: WSDaemonState.otaOn,
+                                               extra: WSDaemonState.batteryOn ? WSDaemonState.batterySelection : [])
         return [WSTweakPayload(
             domain: WSThermalFeature.domain,
             relativePath: WSThermalFeature.relativePath,
@@ -258,6 +260,35 @@ struct WSDisableDynamicIslandFeature: WSFeature {
     }
 }
 
+// MARK: - Enable Dynamic Island (v10.5)
+
+/// Enable Dynamic Island — the inverse of WSDisableDynamicIslandFeature:
+/// writes SBSuppressDynamicIslandCompletely = false (the reference
+/// engine has no key-level delete) so the Dynamic Island comes back.
+struct WSEnableDynamicIslandFeature: WSFeature {
+    let id = "enable-dynamic-island"
+    let displayName = "Enable Dynamic Island"
+    let isRisky = false
+    let effectDescription =
+        "Turns the Dynamic Island back on after Disable Dynamic Island. Requires a reboot."
+    var touchedPaths: [(domain: String, relativePath: String)] {
+        let primary = (domain: WSDynamicIslandFeature.domain,
+                       relativePath: WSDynamicIslandFeature.relativePath)
+        if let mirror = wsManagedPreferenceMirror(relativePath: WSDynamicIslandFeature.relativePath) {
+            return [primary, (domain: WSDomain.home, relativePath: mirror)]
+        }
+        return [primary]
+    }
+
+    func payloads(currentFiles: [String: Data], ios27: Bool) throws -> [WSTweakPayload] {
+        try wsPlistPayloads(domain: WSDynamicIslandFeature.domain,
+                            relativePath: WSDynamicIslandFeature.relativePath,
+                            currentFiles: currentFiles, ios27: ios27, owner: (501, 501)) { dict in
+            dict[WSDynamicIslandFeature.key] = false
+        }
+    }
+}
+
 // MARK: - Block OTA Updates
 
 /// The OTA daemon group ("Disable OTA Update Services") from the
@@ -297,7 +328,41 @@ struct WSBlockOTAFeature: WSFeature {
     }
 
     func payloads(currentFiles: [String: Data], ios27: Bool) throws -> [WSTweakPayload] {
-        let dict = WSDaemonState.disabledPlist(thermal: WSDaemonState.thermalOn, ota: true)
+        let dict = WSDaemonState.disabledPlist(thermal: WSDaemonState.thermalOn, ota: true,
+                                               extra: WSDaemonState.batteryOn ? WSDaemonState.batterySelection : [])
+        return [WSTweakPayload(
+            domain: WSOTAFeature.domain,
+            relativePath: WSOTAFeature.relativePath,
+            contents: try WSPlistFile.data(from: dict),
+            owner: (0, 0)
+        )]
+    }
+}
+
+// MARK: - Battery Optimizer / Daemons (v9.0 / v10.5)
+
+/// Battery Optimizer / Daemons — any subset of the allowed daemon
+/// labels (`WSDaemonKeys.allowedKeys`), written as the whole daemon
+/// file with the remembered thermal / OTA selection merged in.
+struct WSBatteryOptimizerFeature: WSFeature {
+    let id = "battery-optimizer"
+    let displayName = "Daemons / Battery Optimizer"
+    let isRisky = true
+    let effectDescription =
+        "Disables the selected background daemons so they stop waking the " +
+        "phone. Pick only what you can live without. Requires a reboot."
+    /// The daemon labels to disable.
+    let selected: [String]
+    var touchedPaths: [(domain: String, relativePath: String)] {
+        [(domain: WSOTAFeature.domain, relativePath: WSOTAFeature.relativePath)]
+    }
+
+    func payloads(currentFiles: [String: Data], ios27: Bool) throws -> [WSTweakPayload] {
+        let dict = WSDaemonState.disabledPlist(
+            thermal: WSDaemonState.thermalOn,
+            ota: WSDaemonState.otaOn,
+            extra: selected
+        )
         return [WSTweakPayload(
             domain: WSOTAFeature.domain,
             relativePath: WSOTAFeature.relativePath,

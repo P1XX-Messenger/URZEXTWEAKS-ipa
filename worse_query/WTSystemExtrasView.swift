@@ -126,7 +126,7 @@ struct WTAnimationSpeedView: View {
             selected = manager.selectedSpeed
             reduceMotion = manager.reduceMotion
         }
-        .confirmationDialog(wtLang.tr("Animation Speed Updated"), isPresented: $showRespringChoice, titleVisibility: .visible) {
+        .confirmationDialog(wtLang.tr("✅ Animation Speed Updated"), isPresented: $showRespringChoice, titleVisibility: .visible) {
             Button(wtLang.tr("Respring")) { RespringCenter.shared.trigger() }
             Button(wtLang.tr("Later"), role: .cancel) { }
         } message: {
@@ -240,7 +240,7 @@ struct WTSpringBoardPrefsView: View {
                 manager.load()
             }
         }
-        .confirmationDialog(wtLang.tr("SpringBoard Updated"), isPresented: $showRespringChoice, titleVisibility: .visible) {
+        .confirmationDialog(wtLang.tr("✅ SpringBoard Updated"), isPresented: $showRespringChoice, titleVisibility: .visible) {
             Button(wtLang.tr("Respring")) { RespringCenter.shared.trigger() }
             Button(wtLang.tr("Later"), role: .cancel) { }
         } message: {
@@ -253,6 +253,201 @@ struct WTSpringBoardPrefsView: View {
             Button(wtLang.tr("OK")) { failure = nil }
         } message: {
             Text(failure ?? "")
+        }
+    }
+}
+
+// MARK: - Custom Resolution page (v9.0)
+
+struct WTResolutionView: View {
+    @EnvironmentObject private var wtLang: WTLangStore
+    @ObservedObject private var manager = ResolutionManager.shared
+    @State private var customWidth = ""
+    @State private var customHeight = ""
+    @State private var showRespringChoice = false
+    @State private var failure: String?
+
+    var body: some View {
+        WTGlassPage {
+            WTPageHeader(
+                kicker: "URZEXTWEAKS • RESOLUTION",
+                title: wtLang.tr("Custom Resolution"),
+                subtitle: wtLang.tr("Change the display canvas size — more room on the screen or a larger interface.")
+            )
+            .wtMenuTopDropIn()
+
+            WTSectionCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        Text(wtLang.tr("HIGH RISK"))
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.red)
+                    }
+                    Text(wtLang.tr("Writes canvas_width and canvas_height into com.apple.iokit.IOMobileGraphicsFamily.plist. Restore Default puts the native canvas back."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(wtLang.tr("After applying, respring or restart. On a wrong value the screen can look stretched until you restore the default."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
+
+            if manager.isReady {
+                WTSectionCard(header: wtLang.tr("Canvas"), headerIcon: "rectangle.dashed", footer: wtLang.tr("Respring or restart to see the change.")) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(manager.currentWidth) × \(manager.currentHeight)")
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        Divider().padding(.leading, 14)
+                        ForEach(ResolutionManager.presets) { preset in
+                            presetRow(preset)
+                            Divider().padding(.leading, 14)
+                        }
+                        customSizeRow
+                    }
+                }
+
+                WTSectionCard {
+                    Button {
+                        SoundEffects.playTap()
+                        if let error = manager.restoreDefault() {
+                            failure = error
+                        } else {
+                            showRespringChoice = true
+                        }
+                    } label: {
+                        Text(wtLang.tr("Restore Default"))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                WTSectionCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(wtLang.tr(manager.note.isEmpty ? "The preferences file could not be read." : manager.note))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            SoundEffects.playTap()
+                            manager.load()
+                        } label: {
+                            Text(wtLang.tr("Reload"))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                }
+            }
+        }
+        .navigationTitle(wtLang.tr("Custom Resolution"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if !manager.isReady {
+                manager.load()
+            }
+            customWidth = "\(manager.currentWidth)"
+            customHeight = "\(manager.currentHeight)"
+        }
+        .confirmationDialog(wtLang.tr("✅ Resolution Updated"), isPresented: $showRespringChoice, titleVisibility: .visible) {
+            Button(wtLang.tr("Respring")) { RespringCenter.shared.trigger() }
+            Button(wtLang.tr("Later"), role: .cancel) { }
+        } message: {
+            Text(wtLang.tr("Respring or restart to see the change."))
+        }
+        .alert(wtLang.tr("Notice"), isPresented: Binding(
+            get: { failure != nil },
+            set: { if !$0 { failure = nil } }
+        )) {
+            Button(wtLang.tr("OK")) { failure = nil }
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private func presetRow(_ preset: ResolutionManager.Preset) -> some View {
+        let size = manager.presetSize(preset)
+        let isCurrent = manager.currentWidth == size.width && manager.currentHeight == size.height
+        return Button {
+            SoundEffects.playTap()
+            apply(size.width, size.height)
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(wtLang.tr(preset.title))
+                        .font(.subheadline)
+                    Text("\(size.width) × \(size.height) — \(wtLang.tr(preset.detail))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if isCurrent {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var customSizeRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(wtLang.tr("Custom size"))
+                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 10) {
+                TextField(wtLang.tr("Width"), text: $customWidth)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder)
+                Text("×")
+                    .foregroundStyle(.secondary)
+                TextField(wtLang.tr("Height"), text: $customHeight)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder)
+            }
+            Button {
+                SoundEffects.playTap()
+                guard let width = Int(customWidth), let height = Int(customHeight) else {
+                    failure = wtLang.tr("Enter a width and a height.")
+                    return
+                }
+                apply(width, height)
+            } label: {
+                Text(wtLang.tr("Apply Custom Size"))
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private func apply(_ width: Int, _ height: Int) {
+        if let error = manager.apply(width: width, height: height) {
+            failure = error
+        } else {
+            showRespringChoice = true
         }
     }
 }

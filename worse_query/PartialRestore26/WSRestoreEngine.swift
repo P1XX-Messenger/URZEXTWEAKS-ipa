@@ -197,6 +197,11 @@ final class WSRestoreEngine {
         case "disable-thermal": WSDaemonState.thermalOn = true
         case "enable-thermal": WSDaemonState.thermalOn = false
         case "block-ota": WSDaemonState.otaOn = true
+        case "battery-optimizer":
+            WSDaemonState.batteryOn = true
+            if let optimizer = feature as? WSBatteryOptimizerFeature {
+                WSDaemonState.batterySelection = optimizer.selected
+            }
         default: break
         }
 

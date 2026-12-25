@@ -84,17 +84,33 @@ enum WSDaemonState {
         set { UserDefaults.standard.set(newValue, forKey: "wt.daemonOTAOn") }
     }
 
+    /// Battery Optimizer (Daemons) — the daemon labels the user picked
+    /// and whether that selection is currently applied. Remembered so
+    /// every daemon-file write (thermal, OTA, optimizer) merges them in.
+    static var batterySelection: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "wt.daemonBatterySelection") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "wt.daemonBatterySelection") }
+    }
+
+    static var batteryOn: Bool {
+        get { UserDefaults.standard.bool(forKey: "wt.daemonBatteryOn") }
+        set { UserDefaults.standard.set(newValue, forKey: "wt.daemonBatteryOn") }
+    }
+
     /// The whole `disabled.plist` dict the reference engine writes:
     /// every allowed key `false`, then the enabled groups `true`.
     /// "Write explicit false values too: omitting the last
     /// switched-off group would leave the previous disabled
     /// override on the device."
-    static func disabledPlist(thermal: Bool, ota: Bool) -> [String: Any] {
+    static func disabledPlist(thermal: Bool, ota: Bool, extra: [String] = []) -> [String: Any] {
         var dict: [String: Any] = Dictionary(
             uniqueKeysWithValues: WSDaemonKeys.allowedKeys.map { ($0, false) })
         if thermal { dict[WSDaemonKeys.thermal] = true }
         if ota {
             for label in WSDaemonKeys.ota { dict[label] = true }
+        }
+        for label in extra where WSDaemonKeys.allowedKeys.contains(label) {
+            dict[label] = true
         }
         return dict
     }
