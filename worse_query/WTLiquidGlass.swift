@@ -442,7 +442,7 @@ final class LiquidGlassManager: ObservableObject {
         refreshStates(from: global)
         dirty = false
         if backup != nil {
-            try? fm.removeItem(at: Self.backupURL.path)
+            try? fm.removeItem(at: Self.backupURL)
         }
         note = "Saved — respring to apply."
         return nil
