@@ -264,6 +264,18 @@ struct SandboxView: View {
                     }
                 }
 
+                WTSectionCard(header: lang.tr("SpringBoard & Status Bar"), headerIcon: "gearshape.2") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        utilityRow(lang.tr("SpringBoard Tweaks"), systemImage: "slider.horizontal.3", subtitle: lang.tr("Show the build in the status bar, freeze the Clock icon hand, Metal HUD and more.")) {
+                            WTSpringBoardPrefsView()
+                        }
+                        Divider().padding(.leading, 14)
+                        utilityRow(lang.tr("Animation Speed"), systemImage: "speedometer", subtitle: lang.tr("Make app open and close animations faster, and switch Reduce Motion on.")) {
+                            WTAnimationSpeedView()
+                        }
+                    }
+                }
+
                 WTSectionCard(header: lang.tr("Storage & cleanup"), headerIcon: "internaldrive") {
                     VStack(alignment: .leading, spacing: 0) {
                         utilityRow(lang.tr("Cache Data Cleaner"), systemImage: "trash", subtitle: lang.tr("Empty app cache folders to free up space.")) {

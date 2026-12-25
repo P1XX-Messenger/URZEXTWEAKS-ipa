@@ -224,5 +224,21 @@ enum LocalAIBrain {
             answer: "Menu → Appearance → Liquid Glass. Tap Turn off Liquid Glass everywhere: it writes the glass flags and turns the Solarium feature flags off, so glass elements fall back to the classic look. The switch Solid grey backgrounds (Reduce Transparency) additionally makes every material opaque grey. Respring or restart to apply. Restore Liquid Glass puts the previous settings back.",
             answerRu: "Меню → «Оформление» → Liquid Glass. Нажмите «Отключить Liquid Glass везде»: запишутся флаги стекла и отключатся feature-флаги Solarium, так что стеклянные элементы вернутся к классическому виду. Переключатель «Сплошной серый фон (Уменьшение прозрачности)» дополнительно делает все материалы непрозрачно-серыми. Для применения сделайте respring или перезагрузку. «Вернуть Liquid Glass» возвращает прежние настройки."
         ),
+        LocalAIEntry(
+            id: 24,
+            question: "How do I make animations faster?",
+            questionRu: "Как ускорить анимации?",
+            keywords: ["animation", "animations", "faster", "speed", "reduce motion", "анимац", "быстр", "уменьшение движения"],
+            answer: "Menu → SpringBoard & Status Bar → Animation Speed. Pick Normal, 2×, 4× or Almost instant, optionally turn Reduce Motion on, tap Apply and respring. It writes UIAnimationDragCoefficient to the global preferences and ReduceMotionEnabled to the accessibility preferences.",
+            answerRu: "Меню → «SpringBoard и строка состояния» → «Скорость анимаций». Выберите Обычная, 2×, 4× или «Почти мгновенно», при желании включите «Уменьшение движения», нажмите «Применить» и сделайте respring. Приложение пишет UIAnimationDragCoefficient в глобальные настройки, а ReduceMotionEnabled — в настройки «Универсального доступа»."
+        ),
+        LocalAIEntry(
+            id: 25,
+            question: "Where are the SpringBoard and status bar tweaks?",
+            questionRu: "Где твики SpringBoard и строки состояния?",
+            keywords: ["springboard", "status bar", "build", "rssi", "parallax", "metal hud", "строка состояния", "спрингборд", "параллакс"],
+            answer: "Menu → SpringBoard & Status Bar → SpringBoard Tweaks. There are switches for the build number in the status bar, numeric signal strength, low-battery alerts, breadcrumbs, parallax, icon fly-in, the Clock icon second hand, Metal HUD and Accessory Developer Mode. Each writes its flag to the global preferences — tap Apply and respring.",
+            answerRu: "Меню → «SpringBoard и строка состояния» → «Твики SpringBoard». Там переключатели: номер сборки в строке состояния, цифровой уровень сигнала, предупреждения о низком заряде, ссылка «назад», параллакс, влёт иконок, секундная стрелка на иконке часов, Metal HUD и режим разработчика для аксессуаров. Каждый пишет свой флаг в глобальные настройки — нажмите «Применить» и сделайте respring."
+        ),
     ]
 }
