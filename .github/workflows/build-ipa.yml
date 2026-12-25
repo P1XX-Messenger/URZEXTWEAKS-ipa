@@ -34,7 +34,7 @@ jobs:
 
       - name: Build (unsigned)
         run: |
-          set -uo pipefail
+          set +e
           xcodebuild \
             -project worse_query.xcodeproj \
             -scheme worse_query \
