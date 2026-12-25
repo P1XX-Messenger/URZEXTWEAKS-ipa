@@ -8,6 +8,7 @@ struct WTLiquidGlassView: View {
     @State private var showRespringChoice = false
     @State private var failure: String?
     @State private var confirmAction: ConfirmAction?
+    @AppStorage("wt.liquidGlass.solidGrey") private var solidGrey = false
 
     private enum ConfirmAction: Equatable {
         case turnOff
@@ -26,7 +27,7 @@ struct WTLiquidGlassView: View {
             WTSectionCard(
                 header: wtLang.tr("Total removal"),
                 headerIcon: "nosign",
-                footer: wtLang.tr("Writes the glass flags, the Solarium feature flags and Reduce Transparency, then needs a respring.")
+                footer: wtLang.tr("Writes the glass flags and the Solarium feature flags, then needs a respring.")
             ) {
                 VStack(alignment: .leading, spacing: 0) {
                     if manager.totalApplied {
@@ -39,12 +40,26 @@ struct WTLiquidGlassView: View {
                         .padding(.horizontal, 14)
                         .padding(.top, 12)
                     }
-                    Text(wtLang.tr("Turns Liquid Glass off system-wide on iOS 26 and iOS 27: no refraction or highlights, all bars and panels become solid grey."))
+                    Text(wtLang.tr("Turns Liquid Glass off system-wide on iOS 26 and iOS 27: no refraction and no highlights — glass elements fall back to the classic look."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
+                    Divider().padding(.leading, 14)
+                    Toggle(isOn: $solidGrey) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(wtLang.tr("Solid grey backgrounds (Reduce Transparency)"))
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(wtLang.tr("Also turns on Reduce Transparency, so every material — glass or not — becomes opaque grey. Leave it off to keep the normal blur."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                     Divider().padding(.leading, 14)
                     Button {
                         SoundEffects.playTap()
@@ -181,7 +196,7 @@ struct WTLiquidGlassView: View {
                 }
             } else {
                 Button(wtLang.tr("Turn off"), role: .destructive) {
-                    if let error = manager.removeGlassEverywhere() {
+                    if let error = manager.removeGlassEverywhere(reduceTransparency: solidGrey) {
                         failure = error
                     } else {
                         scheduleRespringChoice()
@@ -192,7 +207,7 @@ struct WTLiquidGlassView: View {
         } message: {
             Text(confirmAction == .restore
                  ? wtLang.tr("Puts the previous glass settings back. Respring or restart to apply.")
-                 : wtLang.tr("All glass effects, feature flags and Reduce Transparency will be written. Respring or restart to apply."))
+                 : wtLang.tr("All glass effects and the Solarium feature flags will be written. Respring or restart to apply."))
         }
         .alert(wtLang.tr("Notice"), isPresented: Binding(
             get: { failure != nil },

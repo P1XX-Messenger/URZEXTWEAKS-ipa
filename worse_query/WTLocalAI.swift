@@ -221,8 +221,8 @@ enum LocalAIBrain {
             question: "How do I turn off Liquid Glass everywhere?",
             questionRu: "Как полностью отключить Liquid Glass?",
             keywords: ["liquid glass", "glass", "solarium", "refraction", "стекл", "жидк", "прозрачност"],
-            answer: "Menu → Appearance → Liquid Glass. Tap Turn off Liquid Glass everywhere: it writes the glass flags, turns the Solarium feature flags off and switches on Reduce Transparency, so bars and panels become solid grey. Respring or restart to apply. Restore Liquid Glass puts the previous settings back.",
-            answerRu: "Меню → «Оформление» → Liquid Glass. Нажмите «Отключить Liquid Glass везде»: запишутся флаги стекла, отключатся feature-флаги Solarium и включится «Уменьшение прозрачности», так что панели станут сплошными серыми. Для применения сделайте respring или перезагрузку. «Вернуть Liquid Glass» возвращает прежние настройки."
+            answer: "Menu → Appearance → Liquid Glass. Tap Turn off Liquid Glass everywhere: it writes the glass flags and turns the Solarium feature flags off, so glass elements fall back to the classic look. The switch Solid grey backgrounds (Reduce Transparency) additionally makes every material opaque grey. Respring or restart to apply. Restore Liquid Glass puts the previous settings back.",
+            answerRu: "Меню → «Оформление» → Liquid Glass. Нажмите «Отключить Liquid Glass везде»: запишутся флаги стекла и отключатся feature-флаги Solarium, так что стеклянные элементы вернутся к классическому виду. Переключатель «Сплошной серый фон (Уменьшение прозрачности)» дополнительно делает все материалы непрозрачно-серыми. Для применения сделайте respring или перезагрузку. «Вернуть Liquid Glass» возвращает прежние настройки."
         ),
     ]
 }

@@ -174,11 +174,12 @@ final class LiquidGlassManager: ObservableObject {
 
     // MARK: Total removal
 
-    /// Applies every glass-off setting at once: the global glass flags,
-    /// the Solarium feature flags and Reduce Transparency. Returns nil on
-    /// success, or the reason it failed.
+    /// Applies every glass-off setting at once: the global glass flags and
+    /// the Solarium feature flags. With `reduceTransparency` it also turns
+    /// on Reduce Transparency — note that makes every material, glass or
+    /// not, opaque grey. Returns nil on success, or the reason it failed.
     @discardableResult
-    func removeGlassEverywhere() -> String? {
+    func removeGlassEverywhere(reduceTransparency: Bool = false) -> String? {
         let handle = consumeExtension(Self.prefsDir)
         guard handle > 0 else {
             note = "The sandbox escape could not open the preferences folder."
@@ -192,16 +193,20 @@ final class LiquidGlassManager: ObservableObject {
             return note
         }
 
+        // Only touched when asked for: Reduce Transparency greys every
+        // material in iOS, not just the Liquid Glass ones.
         let accessibilityExists = fm.fileExists(atPath: Self.accessibilityPath)
-        let accessibility: NSMutableDictionary
-        if accessibilityExists {
-            guard let existing = Self.readPlist(atPath: Self.accessibilityPath) else {
-                note = "The accessibility preferences file could not be read."
-                return note
+        var accessibility: NSMutableDictionary?
+        if reduceTransparency {
+            if accessibilityExists {
+                guard let existing = Self.readPlist(atPath: Self.accessibilityPath) else {
+                    note = "The accessibility preferences file could not be read."
+                    return note
+                }
+                accessibility = existing
+            } else {
+                accessibility = NSMutableDictionary()
             }
-            accessibility = existing
-        } else {
-            accessibility = NSMutableDictionary()
         }
 
         let ffGlobalExists = fm.fileExists(atPath: Self.featureFlagsGlobalPath)
@@ -232,7 +237,8 @@ final class LiquidGlassManager: ObservableObject {
         if !fm.fileExists(atPath: Self.backupURL.path) {
             Self.saveBackup(
                 global: global,
-                accessibility: accessibility,
+                accessibility: accessibility ?? NSDictionary(),
+                accessibilityTouched: reduceTransparency,
                 featureFlagsGlobalData: ffGlobalExists ? Self.readData(Self.featureFlagsGlobalPath) : nil,
                 featureFlagsSwiftUIData: swiftUIExists ? Self.readData(Self.featureFlagsSwiftUIPath) : nil
             )
@@ -245,7 +251,7 @@ final class LiquidGlassManager: ObservableObject {
                 global.removeObject(forKey: key)
             }
         }
-        accessibility[Self.reduceTransparencyKey] = true
+        accessibility?[Self.reduceTransparencyKey] = true
 
         for flag in Self.featureFlags {
             Self.set(flag, enabled: false, in: ffGlobal)
@@ -266,18 +272,32 @@ final class LiquidGlassManager: ObservableObject {
             return note
         }
 
+        var accData: Data?
+        if let accessibility {
+            guard let data = Self.serialize(accessibility) else {
+                note = "The preferences could not be serialized."
+                return note
+            }
+            accData = data
+        }
+
         guard let ffGlobalData = Self.serialize(ffGlobal),
               let swiftUIData = Self.serialize(domainSwiftUI),
-              let accData = Self.serialize(accessibility),
               let globalData = Self.serialize(global) else {
             note = "The preferences could not be serialized."
             return note
         }
 
-        for (data, path) in [(ffGlobalData, Self.featureFlagsGlobalPath),
-                             (swiftUIData, Self.featureFlagsSwiftUIPath),
-                             (accData, Self.accessibilityPath),
-                             (globalData, Self.prefsPath)] {
+        var writes: [(data: Data, path: String)] = [
+            (ffGlobalData, Self.featureFlagsGlobalPath),
+            (swiftUIData, Self.featureFlagsSwiftUIPath),
+        ]
+        if let accData {
+            writes.append((accData, Self.accessibilityPath))
+        }
+        writes.append((globalData, Self.prefsPath))
+
+        for (data, path) in writes {
             switch Self.write(data, toPath: path) {
             case .ok:
                 continue
@@ -322,7 +342,7 @@ final class LiquidGlassManager: ObservableObject {
                 return note
             }
             accessibility = existing
-        } else if backup != nil {
+        } else if let backup, (backup["accessibilityTouched"] as? Bool) ?? true {
             accessibility = NSMutableDictionary()
         }
         var accessibilityChanged = false
@@ -335,7 +355,9 @@ final class LiquidGlassManager: ObservableObject {
                     }
                 }
             }
-            if let savedAcc = backup["accessibility"] as? [String: Any],
+            let accessibilityTouched = (backup["accessibilityTouched"] as? Bool) ?? true
+            if accessibilityTouched,
+               let savedAcc = backup["accessibility"] as? [String: Any],
                let entry = savedAcc[Self.reduceTransparencyKey] as? [String: Any] {
                 let acc = accessibility ?? NSMutableDictionary()
                 Self.restore(key: Self.reduceTransparencyKey, entry: entry, in: acc)
@@ -439,6 +461,7 @@ final class LiquidGlassManager: ObservableObject {
     /// of the feature flag files (when they exist), so Restore can undo it.
     private static func saveBackup(global: NSDictionary,
                                    accessibility: NSDictionary,
+                                   accessibilityTouched: Bool,
                                    featureFlagsGlobalData: Data?,
                                    featureFlagsSwiftUIData: Data?) {
         func entry(_ raw: Any?) -> [String: Any] {
@@ -456,6 +479,7 @@ final class LiquidGlassManager: ObservableObject {
         let backup: [String: Any] = [
             "global": globalSaved,
             "accessibility": [reduceTransparencyKey: entry(accessibility.object(forKey: reduceTransparencyKey))],
+            "accessibilityTouched": accessibilityTouched,
             "featureFlagsGlobal": fileEntry(featureFlagsGlobalData),
             "featureFlagsSwiftUI": fileEntry(featureFlagsSwiftUIData),
         ]
