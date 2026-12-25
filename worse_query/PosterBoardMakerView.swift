@@ -32,7 +32,7 @@ struct PosterBoardMakerView: View {
 
     var body: some View {
         WTGlassPage {
-            WTSectionCard(header: wtLang.tr("Wallpaper"), footer: wtLang.tr("Videos use the first 12 seconds. Photos become a single still frame.")) {
+            WTSectionCard(header: wtLang.tr("Wallpaper"), footer: wtLang.tr("Videos use the first 12 seconds. Photos become a single still frame.") + " " + wtLang.tr("Photos also get the depth effect: the subject is put in front of the Lock Screen clock when iOS finds one.")) {
                 VStack(alignment: .leading, spacing: 0) {
                     TextField(wtLang.tr("Wallpaper name"), text: $name)
                         .disableAutocorrection(true)

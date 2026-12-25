@@ -85,8 +85,8 @@ enum LocalAIBrain {
             question: "How do I add a wallpaper?",
             questionRu: "Как добавить обои?",
             keywords: ["wallpaper", "tendies", "обои", "обоев", "заставк"],
-            answer: "Menu → Wallpapers & icons → PosterBoard. Import a .tendies package or use Create Wallpaper with your own photo or video, then respring to see it in the wallpaper gallery.",
-            answerRu: "Меню → «Обои и значки» → PosterBoard. Импортируйте пакет .tendies или создайте обои из своего фото/видео через Create Wallpaper, затем сделайте respring — обои появятся в галерее."
+            answer: "Menu → Wallpapers & icons → PosterBoard. Import a .tendies package or use Create Wallpaper with your own photo or video, then respring to see it in the wallpaper gallery. Photos made here get the depth effect: the subject iOS finds is placed in front of the Lock Screen clock.",
+            answerRu: "Меню → «Обои и значки» → PosterBoard. Импортируйте пакет .tendies или создайте обои из своего фото/видео через Create Wallpaper, затем сделайте respring — обои появятся в галерее. Фото, созданные здесь, получают эффект глубины: найденный iOS объект оказывается поверх часов на экране блокировки."
         ),
         LocalAIEntry(
             id: 7,

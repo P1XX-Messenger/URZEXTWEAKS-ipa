@@ -1038,12 +1038,37 @@ final class PosterBoardManager: ObservableObject {
             case "com.apple.posterkit.provider.contents.userinfo":
                 setPlistValue(key: "wallpaperRepresentingIdentifier", value: newID, at: file)
             case "wallpaper.plist":
-                setPlistValue(key: "identifier", value: newID, at: file)
+                randomizeWallpaperPlist(at: file, id: newID)
             default:
                 break
             }
         }
         print("[PosterBoard] randomized the identifier of \(folder.lastPathComponent) to \(newID)")
+    }
+
+    /// Rewrites the wallpaper's identifiers — the top-level one and every
+    /// asset entry — so two imported dynamic wallpapers can never clash.
+    /// The nested asset identifier is what a LayeredAnimation wallpaper's
+    /// own layers (background, floating, foreground) are keyed by.
+    private static func randomizeWallpaperPlist(at file: URL, id newID: Int) {
+        let fm = FileManager.default
+        guard let data = fm.contents(atPath: file.path),
+              var plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else { return }
+        plist["identifier"] = newID
+        if var assets = plist["assets"] as? [String: Any] {
+            for (assetKey, rawEntries) in assets {
+                guard var entries = rawEntries as? [String: Any] else { continue }
+                for (variant, rawEntry) in entries {
+                    guard var entry = rawEntry as? [String: Any] else { continue }
+                    entry["identifier"] = newID
+                    entries[variant] = entry
+                }
+                assets[assetKey] = entries
+            }
+            plist["assets"] = assets
+        }
+        guard let updated = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) else { return }
+        try? updated.write(to: file)
     }
 
     private static func setPlistValue(key: String, value: Any, at file: URL) {

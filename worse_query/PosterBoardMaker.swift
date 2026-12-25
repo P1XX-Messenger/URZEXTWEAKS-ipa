@@ -70,10 +70,10 @@ enum PosterBoardMaker {
         try fm.createDirectory(at: floatingDir, withIntermediateDirectories: true)
 
         // Frames -> assets/ + the animation that plays them.
-        let frames: (count: Int, width: Int, height: Int, duration: Double)
+        let frames: (count: Int, width: Int, height: Int, duration: Double, depth: Bool)
         if let photo {
-            frames = try writePhotoFrames(photo, to: assetsDir)
-            print("[PosterBoard] photo wallpaper: single still frame (unverified on device — please report whether it shows in the gallery)")
+            frames = try writePhotoFrames(photo, to: assetsDir, floatingDir: floatingDir)
+            print("[PosterBoard] photo wallpaper: single still frame\(frames.depth ? " with a depth-effect subject" : " (no foreground subject found — no depth effect)")")
         } else if let videoURL {
             frames = try writeVideoFrames(videoURL: videoURL, to: assetsDir, progress: progress)
         } else {
@@ -88,11 +88,20 @@ enum PosterBoardMaker {
         try PosterBoardTemplate.assetManifestCaml.data(using: .utf8)?
             .write(to: backgroundDir.appendingPathComponent("assetManifest.caml"))
 
-        // Blank Floating layer, verbatim from the template.
-        try PosterBoardTemplate.floatingMainCaml.data(using: .utf8)?
-            .write(to: floatingDir.appendingPathComponent("main.caml"))
-        try PosterBoardTemplate.floatingIndexXml.data(using: .utf8)?
-            .write(to: floatingDir.appendingPathComponent("index.xml"))
+        // Floating layer: PosterBoard renders it above the Lock Screen clock,
+        // so the subject cutout there is the depth effect. Without a subject
+        // (and for videos) the blank template is kept.
+        if frames.depth {
+            try floatingCutoutCaml(width: frames.width, height: frames.height)
+                .data(using: .utf8)?.write(to: floatingDir.appendingPathComponent("main.caml"))
+            try indexXml(width: frames.width, height: frames.height)
+                .data(using: .utf8)?.write(to: floatingDir.appendingPathComponent("index.xml"))
+        } else {
+            try PosterBoardTemplate.floatingMainCaml.data(using: .utf8)?
+                .write(to: floatingDir.appendingPathComponent("main.caml"))
+            try PosterBoardTemplate.floatingIndexXml.data(using: .utf8)?
+                .write(to: floatingDir.appendingPathComponent("index.xml"))
+        }
         try PosterBoardTemplate.assetManifestCaml.data(using: .utf8)?
             .write(to: floatingDir.appendingPathComponent("assetManifest.caml"))
 
@@ -142,19 +151,34 @@ enum PosterBoardMaker {
 
     // MARK: Photo frames
 
-    private static func writePhotoFrames(_ photo: UIImage, to assetsDir: URL) throws -> (count: Int, width: Int, height: Int, duration: Double) {
+    private static func writePhotoFrames(_ photo: UIImage, to assetsDir: URL, floatingDir: URL) throws -> (count: Int, width: Int, height: Int, duration: Double, depth: Bool) {
         guard let cgImage = photo.cgImage else { throw PosterBoardMakerError.photoUnreadable }
         let scaled = scaledImage(cgImage, maxLongEdge: maxLongEdge)
         guard let data = UIImage(cgImage: scaled).jpegData(compressionQuality: 0.9) else {
             throw PosterBoardMakerError.photoUnreadable
         }
         try data.write(to: assetsDir.appendingPathComponent("0.jpg"))
-        return (1, scaled.width, scaled.height, 1.0)
+
+        // Depth effect: the foreground subject goes into the Floating layer,
+        // aligned to the same frame as the background.
+        var depth = false
+        if let cutout = PosterBoardDepth.subjectCutout(from: scaled),
+           let png = UIImage(cgImage: cutout).pngData() {
+            let floatingAssets = floatingDir.appendingPathComponent("assets", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: floatingAssets, withIntermediateDirectories: true)
+                try png.write(to: floatingAssets.appendingPathComponent("0.png"))
+                depth = true
+            } catch {
+                print("[PosterBoard] depth: the cutout could not be saved: \(error)")
+            }
+        }
+        return (1, scaled.width, scaled.height, 1.0, depth)
     }
 
     // MARK: Video frames
 
-    private static func writeVideoFrames(videoURL: URL, to assetsDir: URL, progress: @escaping (String) -> Void) throws -> (count: Int, width: Int, height: Int, duration: Double) {
+    private static func writeVideoFrames(videoURL: URL, to assetsDir: URL, progress: @escaping (String) -> Void) throws -> (count: Int, width: Int, height: Int, duration: Double, depth: Bool) {
         let asset = AVURLAsset(url: videoURL)
         guard let track = asset.tracks(withMediaType: .video).first else {
             throw PosterBoardMakerError.noVideoTrack
@@ -205,7 +229,7 @@ enum PosterBoardMaker {
             }
         }
         guard written > 0 else { throw PosterBoardMakerError.noFrames }
-        return (written, outWidth, outHeight, Double(written) / sampleFPS)
+        return (written, outWidth, outHeight, Double(written) / sampleFPS, false)
     }
 
     private static func scaledImage(_ image: CGImage, maxLongEdge: Int) -> CGImage {
@@ -220,6 +244,58 @@ enum PosterBoardMaker {
     }
 
     // MARK: CAML + index.xml (Pocket Poster templates, parameterized)
+
+    /// Floating layer holding the depth-effect subject cutout: a single
+    /// full-canvas layer with the transparent PNG. PosterBoard composites
+    /// this layer in front of the Lock Screen clock.
+    private static func floatingCutoutCaml(width: Int, height: Int) -> String {
+        let halfW = width / 2
+        let halfH = height / 2
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+
+        <caml xmlns="http://www.apple.com/CoreAnimation/1.0">
+        <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 \(width) \(height)" contentsFormat="RGBA8" cornerCurve="circular" hidden="0" name="_FLOATING" position="\(halfW) \(halfH)">
+        <sublayers>
+        <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" allowsHitTesting="0" bounds="0 0 \(width) \(height)" contentsFormat="RGBA8" cornerCurve="circular" name="DepthSubject" position="\(halfW) \(halfH)">
+        <contents type="CGImage" src="assets/0.png"/>
+        </CALayer>
+        </sublayers>
+        <states>
+        <LKState name="Locked">
+        <elements/>
+        </LKState>
+        <LKState name="Unlock">
+        <elements/>
+        </LKState>
+        <LKState name="Sleep">
+        <elements/>
+        </LKState>
+        </states>
+        <stateTransitions>
+        <LKStateTransition fromState="*" toState="Unlock">
+        <elements/>
+        </LKStateTransition>
+        <LKStateTransition fromState="Unlock" toState="*">
+        <elements/>
+        </LKStateTransition>
+        <LKStateTransition fromState="*" toState="Locked">
+        <elements/>
+        </LKStateTransition>
+        <LKStateTransition fromState="Locked" toState="*">
+        <elements/>
+        </LKStateTransition>
+        <LKStateTransition fromState="*" toState="Sleep">
+        <elements/>
+        </LKStateTransition>
+        <LKStateTransition fromState="Sleep" toState="*">
+        <elements/>
+        </LKStateTransition>
+        </stateTransitions>
+        </CALayer>
+        </caml>
+        """
+    }
 
     private static func mainCaml(width: Int, height: Int, frameCount: Int, duration: Double, loop: Bool) -> String {
         let halfW = width / 2

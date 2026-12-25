@@ -15,6 +15,7 @@ extension WTStrings {
         "System tweaks": "Системные твики",
         "These change system files. Back up first.": "Эти функции меняют системные файлы. Сначала сделайте резервную копию.",
         "Add your own wallpapers from .tendies files or from your photos.": "Свои обои из файлов .tendies или из ваших фото.",
+        "Photos also get the depth effect: the subject is put in front of the Lock Screen clock when iOS finds one.": "Фото получают и эффект глубины: если iOS находит объект на снимке, он оказывается поверх часов на экране блокировки.",
         "Give the Home Screen the iOS 18 icons.": "Значки iOS 18 на домашнем экране.",
         "Empty app cache folders to free up space.": "Очистить кэш приложений и освободить место.",
         "Lock splash-ad caches so ads stop downloading.": "Заблокировать кэш рекламы на запуске.",
